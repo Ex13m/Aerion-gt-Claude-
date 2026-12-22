@@ -1,0 +1,21 @@
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<g id="aerion" fill-rule="evenodd">
+<path d="M0 84 54 0h19l54 84h-24L63.5 20 24 84ZM49 64l10-16h10l10 16Z"/>
+<path d="M143 1h99v16h-99zm0 33h92v15h-92zm0 33h99v16h-99Z"/>
+<path d="M266 1h78q29 0 29 27 0 22-23 26l29 29h-27l-28-28h-38v28h-20V39h77q10 0 10-11t-11-11h-76Z"/>
+<path d="M403 1h20v82h-20Z"/>
+<path d="M489 0h42q39 0 39 42t-39 42h-42q-40 0-40-42t40-42Zm1 17q-20 0-20 25t20 25h39q20 0 20-25t-20-25Z"/>
+<path d="M596 83V1h21l73 59V1h19v82h-21l-73-59v59Z"/>
+</g>
+<symbol id="brand" viewBox="0 0 710 86"><use href="#aerion"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10m-4.5-17.5 9 5"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5m-14 6v5h18v-5"/></symbol>
+<symbol id="orbit" viewBox="0 0 24 24"><path d="M10 17C4 16 1 14 1 12c0-3 5-5 11-5s11 2 11 5q0 3-7 4.5m-9-3L11 17l-5 2"/></symbol>
+</defs></svg>

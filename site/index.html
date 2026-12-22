@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>AERION GT, наша версия</title>
+<meta name="claude:search" content="Интерактивная презентация аэромобиля AERION GT с собственной 3D-моделью и полётом над зимней Мадонна-ди-Кампильо. Можно осмотреть салон, разобрать машину на узлы, выбрать цвета, посчитать массу и батарею, пройти экскурсию с гидом или взять управление. Другие названия: конфигуратор летающей машины, симулятор полёта, шоурум.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="AERION GT: четырёхместный аэромобиль. Модель в сборе, конфигуратор и полёт над Доломитами.">
+<meta name="theme-color" content="#f6f7f8">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="defs" aria-hidden="true"><defs>
+<g id="aerion" fill-rule="evenodd"><path d="M0 84 54 0h19l54 84h-24L63.5 20 24 84ZM49 64l10-16h10l10 16Z"/><path d="M143 1h99v16h-99zm0 33h92v15h-92zm0 33h99v16h-99Z"/><path d="M266 1h78q29 0 29 27 0 22-23 26l29 29h-27l-28-28h-38v28h-20V39h77q10 0 10-11t-11-11h-76Z"/><path d="M403 1h20v82h-20Z"/><path d="M489 0h42q39 0 39 42t-39 42h-42q-40 0-40-42t40-42Zm1 17q-20 0-20 25t20 25h39q20 0 20-25t-20-25Z"/><path d="M596 83V1h21l73 59V1h19v82h-21l-73-59v59Z"/></g>
+<symbol id="brand" viewBox="0 0 710 86"><use href="#aerion"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol><symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol><symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+<symbol id="lamp" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5.9 1.1.9 1.9h5.2c0-.8.3-1.4.9-1.9A6 6 0 0 0 12 3Z"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0Zm11-2a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0Z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15ZM5 11a7 7 0 0 0 14 0M12 18v4"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0ZM6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0Z"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 1 0 5 9.500C5 14.800 12 21 12 21Zm0-9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><path d="M3 7h13v10H3zM16 11l5-3v8l-5-3"/></symbol><symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+<symbol id="dl" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5m-14 6v5h18v-5"/></symbol>
+</defs></svg>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header id="header">
+<a class="logo" href="#overview" aria-label="Aerion, обзор"><img src="mark.svg" alt="" width="44" height="28"><svg viewBox="0 0 710 86"><use href="#brand"/></svg></a>
+<nav id="links"><a href="#overview" class="on">Обзор</a><a href="#interior">Салон</a><a href="#cockpit">Полёт</a><a href="#assembly">Сборка</a><a href="#technology">Технологии</a><a href="#rescue">Безопасность</a></nav>
+<div class="tools"><button id="sound" aria-label="Включить звук" aria-pressed="false" title="Музыка"><i></i><i></i><i></i><i></i><i></i></button><a class="pill dark" href="#studio"><svg class="i"><use href="#cube"/></svg><span>Конфигуратор</span></a><select id="lang" aria-label="Язык"><option value="ru">RU</option><option value="en">EN</option></select><button id="menu" aria-label="Меню" aria-expanded="false"><span></span><span></span></button></div>
+</header>
+
+<main>
+<section id="overview" aria-label="AERION GT">
+<div class="pinned">
+<div class="slot" data-slot="hero"></div>
+<div class="ht"><h1><svg viewBox="0 -1 1014 86" role="img" aria-label="AERION GT"><use href="#aerion"/><g transform="translate(785 0) skewX(-13)"><path d="M114 1v17H42q-21 0-21 24t21 24h52V50H55V35h59v48H40Q0 83 0 42T40 1ZM128 1h99v17h-39v65h-21V18h-39Z"/></g></svg></h1><p>Персональный аэромобиль <b></b> 2030</p></div>
+<div class="load" id="load" role="status"><span>Собираем машину и долину</span><i><b id="loadbar"></b></i></div>
+<div class="seq" id="seq">
+<div><h2>Четыре ротора</h2><p>Каждый двигатель меняет тягу независимо. Так GT набирает высоту, поворачивает и зависает.</p></div>
+<div><h2>Вертикальная посадка</h2><p>На подлёте автоматика выравнивает корпус и проверяет площадку.</p></div>
+<div><h2>Две двери-крыла. Два ряда.</h2><p>Роторы остановлены. Двери поднимаются над крышей и открывают оба ряда сразу.</p></div>
+<div><h2>Место пилота</h2><p>Джойстик задаёт скорость и крен, две педали поворачивают нос машины. Приборы лежат одной дугой перед глазами.</p></div>
+</div>
+<div class="hb"><div class="stats"><div><strong>320 <em>км/ч</em></strong><small>Макс. скорость</small></div><div><strong>480 <em>км</em></strong><small>Целевая дальность</small></div><div><strong>4 <em>места</em></strong><small>Вместимость</small></div></div>
+<div class="cta"><button class="pill light" id="showGo"><svg class="i"><use href="#play"/></svg>Презентация</button><button class="pill ghost" data-fly="first">Начать полёт</button></div>
+<div class="pager"><span><b id="num">1</b> из 5</span><button class="circle" id="heroPrev" aria-label="Назад"><svg class="i"><use href="#prev"/></svg></button><button class="circle" id="heroNext" aria-label="Вперёд"><svg class="i"><use href="#next"/></svg></button></div></div>
+</div>
+</section>
+
+<section id="interior" class="split night">
+<div class="slot" data-slot="cabin"><button class="circle glass full" id="cabinFull" aria-label="Во весь экран"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+<div class="side"><h2 id="cabT"></h2><p id="cabB"></p>
+<div id="fit" hidden><div class="seg" id="fitH"><button data-h="165">165 см</button><button data-h="180">180 см</button><button data-h="190">190 см</button></div><dl id="gaps"></dl><small>Запасы измерены по сетке этой модели для неподвижной позы. Посадка при ударе не проверялась.</small></div>
+<div class="row"><button class="pill ghost" id="fitGo" aria-pressed="false">Манекены</button><a class="pill light" href="#studio" data-view="cabin"><svg class="i"><use href="#cube"/></svg>Осмотреть в 3D</a></div>
+<div class="tabs" id="cabTabs"></div></div>
+</section>
+
+<section id="cockpit" class="paper"><div class="head"><h2>GT в полёте</h2><div class="row"><button class="pill sky" data-fly="blue">Синие трассы</button><button class="pill line" data-fly="resort">Весь курорт</button></div></div>
+<div class="card"><div class="slot" data-slot="film"></div><button class="pill glass tl" id="angle"><svg class="i"><use href="#cam"/></svg>Ракурс</button><div class="row bc"><button class="pill light" data-fly="first"><svg class="i"><use href="#play"/></svg>Начать полёт</button><button class="pill glass" data-fly="pilot">Взять управление</button></div></div>
+<p class="note">Рельеф долины, 3 449 домов, трассы и подъёмники стоят по реальным картографическим данным. Маршруты с гидом, ручной полёт, час суток и погода меняются на лету.</p></section>
+
+<section id="assembly" class="split plain"><div class="slot" data-slot="asm"><div id="tags"></div></div>
+<div class="side"><h2>Машина в сборе</h2><p>AERION GT состоит из 15 крупных узлов. Потяните ползунок, и кузов раскроется слоями: остекление, панели, салон, каркас, батарея и днище.</p>
+<label class="range">Разборка <output id="exOut">0 %</output><input type="range" id="ex" min="0" max="100" value="0"></label>
+<div class="row"><button class="pill dark" id="exGo">Разобрать</button><button class="pill line" id="tagGo" aria-pressed="true">Подписи</button></div>
+<ul class="nodes" id="nodes"></ul></div></section>
+
+<section id="technology" class="split night rev"><div class="slot" data-slot="tech"></div>
+<div class="side"><h2>Системы GT</h2><div id="tech"></div></div></section>
+
+<section id="rescue" class="night"><div class="split in"><div class="slot rnd" data-slot="rescue"><div class="row bl"><span class="pill glass" id="resState">Два купола</span><button class="pill light" id="resGo"><svg class="i"><use href="#play"/></svg>Сценарий спасения</button></div></div>
+<div class="side"><h2>Безопасность</h2><p>Пилот или пассажир сможет запросить аварийную посадку одной кнопкой. Если управляемый полёт ещё возможен, система предложит подходящую площадку.</p><div id="safe"></div><small>Концепт не проходил испытаний и сертификации. Спуск показан условно, физика куполов не моделируется.</small></div></div>
+<div id="engineering" class="calc"><div><h3>Масса при взлёте</h3><p>Полная масса GT пока неизвестна. Выберите значение, чтобы сравнить его с пределами парашютных систем и оценить силовую установку.</p><label class="range">Пример расчёта <output id="grossO"></output><input id="gross" type="range" min="1000" max="2400" step="50" value="1500"></label><small>Совместимость с GT не подтверждена, нужны данные о конструкции и испытания.</small></div>
+<div id="limits"></div></div>
+<div id="propulsion" class="calc"><div><h3>Что поместится в GT</h3><label>Четыре электропривода<select id="drive"><option>H3X HPDM-500, 450 кВт каждый</option><option>H3X HPDM-180D, 180 кВт каждый</option></select></label><label>Батарея Newattek<select id="packC"><option>RtG1000-P, 216 Вт·ч/кг, 12C</option><option>RtG1000-E, 268 Вт·ч/кг, 5C</option></select></label><label class="range">Ёмкость <output id="kwhO"></output><input type="range" id="kwh" min="60" max="200" value="100" step="5"></label><small>Ёмкость задана для сравнения. Компоновка и рабочие обороты не согласованы с поставщиками.</small></div>
+<div><p class="big" id="left"></p><div class="bar" id="massBar"></div><div class="legend" id="massLeg"></div><div class="pw" id="power"></div><p id="ptext"></p><small>Идеальное висение посчитано для четырёх дисков 1,02 м при плотности воздуха 1,225 кг/м³, без потерь и резерва. Источники: <a href="https://www.h3x.tech/products/hpdm-500">H3X</a>, <a href="https://en.newattek.com/">Newattek</a>, <a href="https://galaxysky.cz/gbs-10m-robur-new-2020-s115-en">Galaxy GBS 10M</a>, <a href="https://www.galaxysky.cz/grs-6-1640-1750-sds-ff-320m2-p175-en">Galaxy GRS 6</a>.</small></div></div>
+</section>
+
+<section id="studio" class="split white"><div class="slot" data-slot="studio" id="orbit"><div class="vt"><button class="circle" id="night" aria-label="Ночное освещение" aria-pressed="false"><svg class="i"><use href="#lamp"/></svg></button><button class="circle" data-z="-1" aria-label="Ближе">+</button><button class="circle" data-z="1" aria-label="Дальше">−</button><button class="circle" id="oReset" aria-label="Сбросить вид"><svg class="i"><use href="#reset"/></svg></button></div><div class="seg vb" id="views"></div></div>
+<div class="side"><h2>Ваш AERION GT</h2><p id="stText">Поверните модель, чтобы рассмотреть детали.</p>
+<div class="pick"><span>Кузов</span><b id="pN"></b><div id="paint"></div></div><div class="pick"><span>Салон</span><b id="tN"></b><div id="trim"></div></div><div class="pick"><span>Подсветка</span><b id="aN"></b><div id="accent"></div></div>
+<button class="pill dark wide" id="save">Сохранить конфигурацию</button><button class="pill line wide" id="glb"><svg class="i"><use href="#dl"/></svg>Скачать 3D-модель, GLB</button><small id="saveMsg" role="status"></small></div></section>
+
+<section id="spec" class="paper split in"><div class="side"><h2>Характеристики</h2><p>Проектные ориентиры. Лётные характеристики и системы безопасности не прошли испытания. Серийная продажа пока не открыта.</p><a class="lnk" href="#propulsion">Сравнить двигатели и батареи</a><div class="slot short" data-slot="spec"></div></div>
+<dl><div><dt>Максимальная скорость</dt><dd>320 км/ч</dd></div><div><dt>Дальность полёта</dt><dd>480 км</dd></div><div><dt>Мест с учётом пилота</dt><dd>4</dd></div><div><dt>Длина × ширина × высота</dt><dd>5,85 × 3,82 × 1,47 м</dd></div><div><dt>Взлётная масса</dt><dd>Уточняется</dd></div><div><dt>Электродвигатели</dt><dd>4 кольцевых модуля</dd></div><div><dt>Роторы</dt><dd>8, по два на канал</dd></div><div><dt>Взлёт и посадка</dt><dd>Вертикальные</dd></div></dl></section>
+
+<section id="alpine"><div class="slot" data-slot="alpine"></div><button class="pill glass wxp" data-wx></button><div class="over"><h2>Зимние Альпы</h2><p>Влетайте в долину Кампильо. От Hotel Bonapace отправимся на синие трассы, остановимся на обед в горах и вернёмся в посёлок к ужину.</p><div class="grid4"><button class="pill light" data-fly="first">Первый день</button><button class="pill light" data-fly="pilot">Взять управление</button><button class="pill ghost" data-fly="lakes">Два озера</button><button class="pill ghost" data-fly="night">Вечерний полёт</button></div></div></section>
+</main>
+<footer><a class="logo" href="#overview" aria-label="Наверх"><img src="mark.svg" alt="" width="44" height="28"><svg viewBox="0 0 710 86"><use href="#brand"/></svg></a><span>AERION GT, концепт 2030</span><details><summary>Данные и лицензии</summary><p>Карта © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. Рельеф: Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA. Скалы, деревья, фасады и снег смоделированы, для навигации карта не подходит. Погода: <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0. Графика на <a href="https://threejs.org/">three.js</a>, MIT. Шрифт Inter, OFL.</p></details></footer>
+
+<!-- полёт -->
+<div id="flight" hidden>
+<div class="fbar"><button class="circle glass" data-f="exit" aria-label="Завершить полёт"><svg class="i"><use href="#close"/></svg></button><button class="pill glass" id="fMode" data-f="mode"></button><button class="pill glass" data-f="places" aria-label="Места"><svg class="i"><use href="#pin"/></svg><span>Места</span></button><button class="pill glass" data-f="camera" aria-label="Камера"><svg class="i"><use href="#cam"/></svg><span id="fCam"></span></button><span class="sp"></span><button class="pill glass wxb" data-wx></button><button class="circle glass" data-f="pause" aria-label="Пауза"><svg class="i"><use id="pz" href="#pause"/></svg></button><button class="circle glass" data-f="prefs" aria-label="Параметры"><svg class="i"><use href="#gear"/></svg></button></div>
+<div id="marks"></div><div id="flash"></div>
+<div class="hud" aria-live="off"><div><b id="hS">0</b><small>км/ч</small></div><div><b id="hA">0</b><small>м над рельефом</small></div><div><b id="hH">0°</b><small>курс</small></div></div>
+<button id="mini" aria-label="Карта курорта"><canvas width="220" height="220"></canvas></button>
+<div id="cap"><div class="capt"><button data-f="prev" aria-label="Предыдущая глава"><svg class="i"><use href="#prev"/></svg></button><select id="chap" aria-label="Глава"></select><button data-f="next" aria-label="Следующая глава"><svg class="i"><use href="#next"/></svg></button><button id="vo" aria-label="Голос гида" aria-pressed="true"><svg class="i"><use href="#mic"/></svg></button></div><p id="subs"></p><i><b id="prog"></b></i></div>
+<div id="ctl"><div id="joy"><i></i></div><div class="btns"><button data-k="land">Посадка</button><button data-k="hover">Зависнуть</button><button data-k="boost">Форсаж</button><button data-k="up">Выше</button><button data-k="down">Ниже</button><button data-k="chute">Купола</button></div></div>
+<aside id="panel" hidden></aside>
+<div id="help"></div>
+</div>
+<!-- презентация -->
+<aside id="show" hidden><p id="showCap"></p><div><button id="shPause" aria-label="Пауза"><svg class="i"><use id="shI" href="#pause"/></svg></button><button id="shPrev" aria-label="Предыдущая глава"><svg class="i"><use href="#prev"/></svg></button><label><span><b id="shName"></b> <time id="shTime"></time></span><input id="shSeek" type="range" min="0" max="1000" value="0" aria-label="Позиция"></label><button id="shNext" aria-label="Следующая глава"><svg class="i"><use href="#next"/></svg></button><button id="shX" aria-label="Завершить"><svg class="i"><use href="#close"/></svg></button></div></aside>
+<dialog id="map"><button class="circle" aria-label="Закрыть"><svg class="i"><use href="#close"/></svg></button><canvas width="1400" height="1400"></canvas><small>Север вверху. Золотая точка: Hotel Bonapace. Нажмите на карту, чтобы перелететь.</small></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

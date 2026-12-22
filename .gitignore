@@ -1,0 +1,4 @@
+node_modules
+__pycache__
+model/pack.glb
+model/lite.glb
