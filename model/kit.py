@@ -455,7 +455,7 @@ class GLB:
                       NORMAL=s.acc(n, 5120, 'VEC3', 34962, normalized=True))
             c = np.zeros((len(m.V), 4), 'u1')
             c[:, :3] = np.round(np.clip(ao, 0, 1) * 255)[:, None]
-            c[:, 3] = 255
+            c[:, 3] = 255 if getattr(m, 'a', None) is None else np.round(np.clip(m.a, 0, 1) * 255)
             at['COLOR_0'] = s.acc(c, 5121, 'VEC4', 34962, normalized=True)
             if m.uv is not None:
                 u = np.round(np.clip(m.uv, 0, 1) * 65535).astype('<u2')

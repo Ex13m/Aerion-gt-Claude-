@@ -14,8 +14,8 @@ const g=(await new GLTFLoader().loadAsync('./model/aerion-gt.glb')).scene;s.add(
 const hide=(q.get('hide')||'').split(',').filter(Boolean),only=(q.get('only')||'').split(',').filter(Boolean);
 g.traverse(o=>{if(o.isMesh){const m=o.material;m.onBeforeCompile=S=>{S.fragmentShader=S.fragmentShader.replace('#include <color_fragment>','').replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vColor.r;reflectedLight.indirectSpecular*=mix(vColor.r,1.,.25);reflectedLight.directDiffuse*=mix(vColor.r,1.,.5);')}
  if(m.emissive&&m.emissive.getHex())m.emissiveIntensity=1.6}});
-for(const n of g.children[0].children){if(/manikin/.test(n.name)&&!q.get('man'))n.visible=false;if(hide.some(h=>n.name.startsWith(h)))n.visible=false;if(only.length&&!only.some(h=>n.name.startsWith(h)))n.visible=false}
+for(const n of g.children[0].children){if(/leg|flap/.test(n.name)){const R=n.name.includes("_R"),k=q.get("g")===null?1:+q.get("g"),Q=new T.Quaternion();if(n.name[0]=="l"){Q.setFromAxisAngle(new T.Vector3(1,0,0),-(1-k)*1.48*(R?-1:1))}else{const r=n.name.endsWith("R");Q.setFromAxisAngle(new T.Vector3(0,0,1),(n.name[4]=="A"?1:-1)*1.75*k*(r?-1:1));const yq=n.quaternion,s=n.name[4]=="A"?1:-1,o=new T.Vector3(s*.0455*n.scale.x,-.0655,0).applyQuaternion(yq);n.position.add(o)}n.quaternion.multiply(Q)}if(/manikin/.test(n.name)&&!q.get('man'))n.visible=false;if(hide.some(h=>n.name.startsWith(h)))n.visible=false;if(only.length&&!only.some(h=>n.name.startsWith(h)))n.visible=false}
 const cam=new T.PerspectiveCamera(+q.get('f')||32,W/H,.05,100);const p=(q.get('p')||'6,3,6').split(',').map(Number),t=(q.get('t')||'0,.5,0').split(',').map(Number);cam.position.set(...p);cam.lookAt(...t);
-const gr=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshStandardMaterial({color:0x30343a,roughness:.5}));gr.rotation.x=-Math.PI/2;s.add(gr);
+const gr=new T.Mesh(new T.PlaneGeometry(30,30),new T.MeshStandardMaterial({color:0x30343a,roughness:.5}));gr.rotation.x=-Math.PI/2;gr.position.y=q.get("gy")?+q.get("gy"):-.1;s.add(gr);
 r.render(s,cam);document.title='ok';
 </script>

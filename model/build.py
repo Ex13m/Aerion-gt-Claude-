@@ -108,44 +108,11 @@ def under(p):
     return smax(f, RD + .012 - ring(p), .05)
 
 
-# ---------- фонарь кабины ----------
-Zk = A([1.93, 1.88, 1.72, 1.42, 1.05, .55, 0, -.4, -.85, -1.3, -1.72, -2.05, -2.22, -2.27])
-Wk = A([0, .17, .355, .535, .672, .765, .795, .785, .735, .62, .455, .27, .12, 0])
-Tk = A([.735, .755, .835, .975, 1.13, 1.315, 1.43, 1.464, 1.464, 1.412, 1.232, 1.015, .890, .85])
-tk = np.arccos(np.clip(1 - 2 * (Zk[0] - Zk) / (Zk[0] - Zk[-1]), -1, 1)) / np.pi
-cw, ct = CubicSpline(tk, Wk), CubicSpline(tk, Tk)
-cz = lambda t: Zk[0] - (Zk[0] - Zk[-1]) * (1 - np.cos(np.pi * t)) / 2
-
-
-def canopy_pt(t, th, off=0.):
-    z, w, top = cz(t), np.maximum(cw(t), 1e-4), ct(t)
-    y0 = hull_top(w, z) - .004
-    c, s = np.cos(th), np.sin(th)
-    x = w * np.sign(c) * np.abs(c) ** (2 / 2.15)
-    y = y0 + np.maximum(top - y0, .002) * np.abs(s) ** (2 / 1.9)
-    return np.stack([x, y, z + np.zeros_like(x)], -1)
-
-
-def canopy(nt=110, nh=64):
-    T, Q = np.meshgrid(np.linspace(.004, .996, nt), np.linspace(1e-3, np.pi - 1e-3, nh), indexing='ij')
-    e = 1e-4
-    V = canopy_pt(T, Q)
-    N = np.cross(canopy_pt(T, Q + e) - canopy_pt(T, Q - e), canopy_pt(T + e, Q) - canopy_pt(T - e, Q))
-    N = norm(N.reshape(-1, 3))
-    V = V.reshape(-1, 3)
-    if (N[:, 1].mean()) < 0:
-        N = -N
-    i = (np.arange(nt - 1)[:, None] * nh + np.arange(nh - 1)[None]).ravel()
-    return fix(Mesh(V, N, np.vstack([np.stack([i, i + 1, i + nh + 1], 1), np.stack([i, i + nh + 1, i + nh], 1)])))
-
-
-te = np.linspace(0, 1, 500)
-cp = np.stack([np.maximum(cw(te), 0), cz(te)], 1)
-CAN = Plan(np.vstack([cp, (cp * [-1, 1])[1:-1][::-1]]), blur=1.)
-
-zfront = lambda y: 1.03 - .62 * (y - .75)
-zrear = lambda y: -1.06 + .34 * (y - .75)
-door = lambda V, sgn, gap=0.: np.minimum.reduce([zfront(V[:, 1]) - V[:, 2] - gap, V[:, 2] - zrear(V[:, 1]) - gap, sgn * V[:, 0] - .085 - gap])
+# ---------- фонарь кабины и каркас безопасности: cage.py ----------
+from cage import *
+CP = Canopy(hull_top)
+CAN = Plan(CP.outline(), blur=1.)
+wat = lambda z: CP.w(z)
 
 
 def rrect(x, z, cx, cz_, hx, hz, r):
@@ -222,33 +189,96 @@ for nm, m, ht in (('nose', nose, hatchF), ('tail', rear, hatchR)):
     put('hatchF' if nm == 'nose' else 'hatchR', a, 'Paint'), put('hatchF' if nm == 'nose' else 'hatchR', b, 'Inner')
 a, b = panel(lower, .018)
 put('lip', a, 'Paint')
-C = canopy()
-C = clip(C, lambda V: V[:, 1] - hull_top(np.abs(V[:, 0]), V[:, 2]) - .001 + .012)
+print('canopy', flush=True)
+C = CP.mesh(70, 48) if FAST else CP.mesh(150, 96)
+above = lambda V: V[:, 1] - hull_top(np.abs(V[:, 0]), V[:, 2]) + .010
+C = clip(C, above)
+WIN = lambda V: rrect(np.abs(V[:, 0]) / (1 + .45 * (V[:, 2] + 1.55)), V[:, 2], .152, -1.545, .118, .275, .085)   # заднее окно, две створки
+LOU = lambda V: rrect(V[:, 0] / (1 + .5 * (V[:, 2] + 2.06)), V[:, 2], 0, -2.075, .165, .118, .055)
+back_ = lambda V: zrear(V[:, 1]) - .036 - V[:, 2]
 for nm, s in (('doorL', 1), ('doorR', -1)):
     a, b = panel(clip(upper, lambda V: door(V, s, g)))
     put(nm, a, 'Paint'), put(nm, b, 'Inner')
     gl = clip(C, lambda V: door(V, s, g + .001))
-    put(nm, gl, 'Glass'), put(nm, trim(gl, .016, .009), 'Gloss')
+    put(nm, gl, 'Glass')
     # внутренняя обшивка двери и подсветка
-    zz = np.linspace(-.94, .96, 40)
-    xx = s * (np.interp(zz, Zk[::-1], Wk[::-1]) - .035)
-    put(nm, sweep(np.stack([xx, np.full(40, .665), zz], 1), circ(.030, 12, .045), closed=False), 'Leather')
-    put(nm, sweep(np.stack([xx - s * .028, np.full(40, .625), zz], 1), circ(.005, 6)), 'Glow')
+    zz = np.linspace(-1.16, .98, 40)
+    xx = s * (wat(zz) - .040)
+    put(nm, sweep(np.stack([xx, np.full(40, .668), zz], 1), circ(.030, 12, .045), closed=False), 'Leather')
+    put(nm, sweep(np.stack([xx - s * .028, np.full(40, .628), zz], 1), circ(.005, 6)), 'Glow')
     hz = np.linspace(.50, .68, 8)                       # ручка
-    hx = np.interp(hz, Zk[::-1], Wk[::-1]) + .17
+    hx = wat(hz) + .17
     put(nm, sweep(np.stack([s * hx, hull_top(hx, hz) + .004, hz], 1), circ(.011, 8, .006)), 'Chrome')
-cf = clip(C, lambda V: -isdoor(V) - g - .001)
+# неподвижное остекление: козырёк спереди и окно в корме
+cf = clip(C, lambda V: np.minimum(-isdoor(V) - g - .001, V[:, 2] - (zrear(V[:, 1]) - .036)))
 put('canopy', cf, 'Glass')
-rimc = C
-put('canopy', trim(cf, .019, .011), 'Gloss')
-sp = np.stack([np.zeros(60), np.zeros(60), np.linspace(1.12, -1.0, 60)], 1)
-sp[:, 1] = np.interp(sp[:, 2], Zk[::-1], Tk[::-1]) - .018
-put('canopy', sweep(sp, circ(.028, 10, .012)), 'Dark')
-put('canopy', sweep(sp - [0, .013, 0], circ(.004, 6)), 'Glow')
+zz = np.r_[np.linspace(1.16, 1.90, 40), 1.95, 1.968]
+P = np.stack([wat(zz), CP.y0(zz) + .006, zz], 1)
+P = np.vstack([P, P[::-1] * [-1, 1, 1]])
+put('canopy', sweep(P, circ(.011, 8, .008)), 'Gloss')
+fa = clip(C, back_)
+fw = clip(clip(fa, lambda V: WIN(V) - .004), lambda V: LOU(V) - .003)
+a, b = panel(fw, .016)
+put('fairing', a, 'Paint'), put('fairing', b, 'Inner')
+gw = clip(fa, lambda V: -WIN(V) - .001)
+gw.V -= gw.N * .004
+put('fairing', gw, 'Glass'), put('fairing', trim(gw, .009, .006, .001), 'Gloss')
+lw = clip(fa, lambda V: -LOU(V) - .001)
+lw.V -= lw.N * .030
+put('fairing', lw, 'Dark')
+for k in range(6):                                        # жабры вентиляции
+    z = -1.985 - k * .037
+    x = np.linspace(-1, 1, 15) * (.150 - .006 * k)
+    P = CP.roof(np.full(15, z), x)
+    N = CP.normal(P)
+    put('fairing', sweep(P - N * .010, A([(-.017, -.007), (.017, .008), (.017, .011), (-.017, -.004)]), up=N), 'Carbon')
+tl = CP.tail(48 if FAST else 84)
+tl = clip(tl, lambda V: V[:, 1] - hull_top(np.abs(V[:, 0]), V[:, 2]) + .004)
+put('fairing', tl, 'Carbon')
+q = np.linspace(.10, np.pi - .10, 60)
+e_ = CP.at(np.full(60, CP.Z1), q)
+c_ = A([0, e_[:, 1].min(), CP.Z1])
+P = c_ + (e_ - c_) * [.86, .84, 1] + [0, 0, -.022]
+put('fairing', sweep(P, circ(.0055, 6), up=(0, 0, -1)), 'LampRear')
+
+print('cage', flush=True)
+RB = ribs(CP)
+cage_info, CX, CU = analyse(RB)
+cc_ = .017 if FAST else .0072
+K_ = field_mesh(field(CP, RB, .0045), [0, .27, -1.88], [.99, 1.50, 1.74], cc_, .5 if FAST else .17, mirror=True)
+put('cage', K_, 'Cage')
+DR = door_ribs(CP)
+dm = field_mesh(field(CP, DR[4:], .0050, False), [0, .68, -1.42], [.84, 1.50, 1.18], .017 if FAST else .0065, .5 if FAST else .20)
+put('doorL', dm, 'Cage'), put('doorR', dm.scale([-1, 1, 1]), 'Cage')
+for r_ in DR[:4]:                                         # тонкая рамка двери по кромкам стекла
+    P = thin(r_.P, 34)
+    m = sweep(P, circ(.0125, 10, .0105), up=CP.normal(P))
+    put('doorL', m, 'Gloss'), put('doorR', m.scale([-1, 1, 1]), 'Gloss')
+mh = RB[1]                                                # мягкие накладки у голов
+k = (mh.P[:, 1] > 1.02) & (mh.P[:, 0] > .13)
+P = mh.P[k][::8] - CP.normal(mh.P[k][::8]) * .030
+pad = sweep(P, circ(.030, 12, .013), up=CP.normal(P))
+put('cage', pad + pad.scale([-1, 1, 1]), 'Suede')
+zz = np.linspace(.18, -.72, 24)                            # свет вдоль хребта
+P = CP.roof(zz, zz * 0) - [0, .046, 0]
+put('cage', sweep(P, circ(.005, 6)), 'Glow')
+hy = float(CP.roof(A([.10]), A([0.]))[0, 1]) - .060         # общая рукоять куполов, дотягиваются оба передних
+put('cage', box(.040, .030, .080, .010).move([0, hy + .012, .10]), 'Dark')
+put('cage', tube([[-.062, hy - .020, .10], [-.050, hy - .042, .10], [0, hy - .050, .10], [.050, hy - .042, .10], [.062, hy - .020, .10]], .0085, 10, 24), 'Signal')
+put('cage', tube([[0, hy + .01, .10], [0, hy - .048, .10]], .006, 8, 0), 'Chrome')
 
 print('under', flush=True)
 U = field_mesh(under, [0, .08, -3.0], [2.0, .5, 3.0], cell * 1.25, .6 if FAST else .22, mirror=True)
 U = clip(U, lambda V: .405 - V[:, 1])
+def slot(V):
+    r = np.full(len(V), 9.)
+    for sx in (1, -1):
+        for sz in (1, -1):
+            dx, dz = (V[:, 0] * sx - .44), (V[:, 2] * sz - 1.21)
+            c_, s_ = np.cos(np.radians(35)), np.sin(np.radians(35))
+            r = np.minimum(r, rrect(dx * c_ - dz * s_, dx * s_ + dz * c_, 0, .135, .047, .172, .012))
+    return np.where(V[:, 1] < .22, r, 9.)
+U = clip(U, slot)
 put('under', U, 'Dark')
 put('under', panel(U, .02, .3)[1], 'Inner')
 
@@ -518,10 +548,53 @@ for nm, z, y in (('chuteF', 2.24, .56), ('chuteR', -2.50, .60)):
     put(nm, box(.41, .176, .03, .012).move([0, y, z]), 'Signal')
     put(nm, box(.30, .012, .20 if z > 0 else .14, .005).move([0, y + .09, z]), 'Metal')
     put(nm, mir(tube([[.17, y - .06, z], [.30, y - .14, z - .10 * np.sign(z)], [.42, .34, z - .32 * np.sign(z)]], .008, 6, 12)), 'Metal')
-for s in (1, -1):
-    for z in (1.18, -1.22):
-        put('skids', tube([[s * .60, .17, z], [s * .66, .02, z]], .016, 8, 2), 'Metal')
-        put('skids', box(.10, .022, .34, .010).move([s * .665, .011, z]), 'Dark')
+# ножки: карбоновая рессора, как беговой протез. Локально: z вдоль хода, y вверх, шарнир в нуле, земля на y=-.285
+LEG = dict(x=.44, y=.185, z=1.21, yaw=np.radians(35))
+Pb = A([(0, 0), (-.046, -.070), (-.050, -.160), (.012, -.236), (.080, -.266), (.155, -.258)])
+t_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Pb, axis=0), axis=1))]
+tb = np.linspace(0, t_[-1], 34)
+Bz, By = CubicSpline(t_, Pb[:, 0])(tb), CubicSpline(t_, Pb[:, 1])(tb)
+w_ = np.interp(tb / t_[-1], [0, .3, .7, .92, 1], [.036, .040, .056, .060, .046])
+P = np.stack([Bz * 0, By, Bz], 1)
+T_ = norm(np.gradient(P, axis=0))
+nb = np.cross(T_, [1, 0, 0])
+def ribbon(P, up, w, h):
+    m = None
+    k = 10
+    a_ = np.arange(k) / k * 2 * np.pi
+    c_, s_ = np.cos(a_), np.sin(a_)
+    pr = np.stack([np.sign(c_) * np.abs(c_) ** .5, np.sign(s_) * np.abs(s_) ** .6], 1)
+    V = P[:, None] + A([1., 0, 0]) * (pr[None, :, :1] * w[:, None, None] / 2) + up[:, None] * (pr[None, :, 1:] * h / 2)
+    N = norm(np.cross(np.gradient(V, axis=0), np.roll(V, -1, 1) - np.roll(V, 1, 1)))
+    if ((V - P[:, None]) * N).sum() < 0:
+        N = -N
+    n_ = len(P)
+    i = (np.arange(n_ - 1)[:, None] * k + np.arange(k)[None]).ravel()
+    j = (np.arange(n_ - 1)[:, None] * k + (np.arange(k)[None] + 1) % k).ravel()
+    F = np.vstack([np.stack([i, j, j + k], 1), np.stack([i, j + k, i + k], 1)])
+    cap = [[0, a, a + 1] for a in range(1, k - 1)]
+    F = np.vstack([F, cap, A(cap) + (n_ - 1) * k])
+    return fix(Mesh(V.reshape(-1, 3), N.reshape(-1, 3), F))
+put('leg', ribbon(P, nb, w_, .010), 'Carbon')
+k = tb / t_[-1] > .60
+dn = np.where(nb[:, 1:2] > 0, -1, 1) * nb
+put('leg', ribbon(P[k] + dn[k] * .0098, nb[k], w_[k] * 1.02, .0095), 'Dark')
+for u in np.linspace(.64, .97, 7):
+    i = int(u * 33)
+    put('leg', box(w_[i] * .9, .004, .006, .001).move(P[i] + dn[i] * .0155), 'Dark')
+put('leg', lathe([(0, -.030), (.017, -.030), (.019, -.028), (.019, .028), (.017, .030), (0, .030)], 22).rot('z', np.pi / 2), 'Metal')
+put('leg', lathe([(.0193, -.006), (.0205, -.004), (.0205, .004), (.0193, .006)], 22).rot('z', np.pi / 2), 'Signal')
+put('leg', tube([[0, .004, .050], [0, -.105, .044]], .0095, 12, 0), 'Metal')
+put('leg', tube([[0, -.100, .0445], [0, -.232, .030]], .0055, 10, 0), 'Chrome')
+put('leg', box(.030, .016, .022, .005).move([0, -.234, .028]), 'Metal')
+put('leg', box(.012, .012, .060, .004).move([0, .004, .026]), 'Metal')
+for nm, s in (('flapA', 1), ('flapB', -1)):                # створки ниши: ось вдоль длинной внешней кромки
+    m = box(.043, .006, .335, .0025).move([-s * .0225, 0, .135])
+    put(nm, m, 'Dark'), put(nm, box(.030, .003, .29, .001).move([-s * .0225, .0045, .135]), 'Metal')
+LEGS = {}
+for nm, sx, sz in (('FL', 1, 1), ('FR', -1, 1), ('RL', 1, -1), ('RR', -1, -1)):
+    LEGS[nm] = (LEG['x'] * sx, LEG['y'], LEG['z'] * sz)
+    put('avionics', box(.075, .05, .05, .008).move([LEG['x'] * sx, .215, LEG['z'] * sz]), 'Metal')
 
 # ---------- салон ----------
 print('cabin', flush=True)
@@ -648,12 +721,9 @@ for s in (1, -1):                                          # кант, карк�
     put('seat', box(.03, .03, .56, .008).move([s * .17, .018, .02]), 'Metal')
     put('seat', tube(bk_(np.full(2, s * .055), A([.70, .78]), np.full(2, -.01)), .007, 8, 0), 'Chrome')
     P = project(seatf, bk_(np.full(20, s * .118), np.linspace(.70, .10, 20), np.full(20, .07)), 8, .05)
-    if s > 0:
-        N_ = norm(grad(seatf, P))
-        P = P + N_ * .012
-        P[:, 0] = np.linspace(.12, -.17, 20)
-        P = project(lambda q: seatf(q) - .012, P, 8, .05)
-        put('seat', sweep(P, A([(-.022, -.001), (.022, -.001), (.022, .001), (-.022, .001)]), up=norm(grad(seatf, P))), 'Belt')
+    P[:, 0] = s * np.linspace(.085, .050, 20)               # четырёхточечные ремни
+    P = project(lambda q: seatf(q) - .013, P, 8, .05)
+    put('seat', sweep(P, A([(-.021, -.001), (.021, -.001), (.021, .001), (-.021, .001)]), up=norm(grad(seatf, P))), 'Belt')
 P = np.stack([np.linspace(-.20, .20, 16), np.zeros(16), np.full(16, -.06)], 1)
 P[:, 1] = .25
 P = project(lambda q: seatf(q) - .012, P, 8, .05)
@@ -686,26 +756,33 @@ probe = sweep(path, sgnp, up=up_)
 side = 1 if probe.V[:, 2].min() < zs.min() - .09 else -1
 
 
-def scr(x0, x1, y0, y1, z_off, tilt):
-    def f(u, v):
-        x = x0 + (x1 - x0) * u
-        z = 1.285 - .20 * (x / .66) ** 2 - z_off + tilt * v
-        return np.stack([x, y0 + (y1 - y0) * v, z], -1)
-    return f
-
-
-m = patch(scr(.585, -.135, .628, .800, .135, .050), 33, 5)       # приборы пилота и карта
-if m.N[:, 2].mean() > 0: m.N *= -1; fix(m)
-put('dash', m, 'Screen')
-bk = m.copy(); bk.V[:, 2] += .012; bk.N *= -1; bk.uv = None; fix(bk)
-put('dash', bk, 'Gloss')
-e_ = boundary(m)
-put('dash', trim(m, .006, .006, .004), 'Dark')
-m = patch(scr(-.175, -.585, .640, .770, .135, .040), 25, 5)
-if m.N[:, 2].mean() > 0: m.N *= -1; fix(m)
-put('dash', m, 'Screen2')
-bk = m.copy(); bk.V[:, 2] += .012; bk.N *= -1; bk.uv = None; fix(bk)
-put('dash', bk, 'Gloss'), put('dash', trim(m, .006, .006, .004), 'Dark')
+EYE = A([.365, 1.154, .070])                                # точка глаз манекена 180 см
+def disp(m, mat):
+    v = m.V.mean(0)
+    if (m.N * (EYE - m.V)).sum() < 0: m.N *= -1; fix(m)
+    put('dash', m, mat)
+    bk = m.copy(); bk.V -= m.N * .013; bk.N *= -1; bk.uv = None; fix(bk)
+    put('dash', bk, 'Gloss'), put('dash', trim(m, .007, .008, -.004), 'Dark')
+EL0, EL1, AZ, DD = np.radians(-25.2), np.radians(-15.2), np.radians(14.2), .90
+def pd(u, v):                                              # приборы пилота: дуга вокруг глаз, все точки на одном расстоянии
+    az, el = AZ * (1 - 2 * u), EL0 + (EL1 - EL0) * v
+    return np.stack([EYE[0] + DD * np.sin(az) * np.cos(el), EYE[1] + DD * np.sin(el), EYE[2] + DD * np.cos(az) * np.cos(el)], -1)
+disp(patch(pd, 33, 7), 'Screen')
+MC = A([0, .772, .815])
+def md(u, v):                                              # общий сенсорный экран над консолью
+    x, y = .134 * (1 - 2 * u), .092 * (2 * v - 1)
+    return np.stack([x, MC[1] + y * np.cos(.62), MC[2] + y * np.sin(.62) + .10 * x * x / .134], -1)
+disp(patch(md, 21, 5), 'Screen2')
+def brk(p):
+    q = np.c_[np.abs(p[:, 0] - .365), p[:, 1], p[:, 2]]
+    f = sd_cap(q, (0, .600, 1.175), (0, .700, 1.085), .024, .017)
+    f = smin(f, sd_cap(q, (0, .700, 1.085), (.100, .835, .950), .016, .011), .035)
+    q = np.c_[np.abs(p[:, 0]), p[:, 1], p[:, 2]]
+    g_ = sd_cap(q, (0, FL + .16, .900), (0, .600, .905), .034, .022)
+    g_ = smin(g_, sd_cap(q, (0, .600, .905), (.066, .765, .838), .018, .011), .035)
+    g_ = smin(g_, sd_cap(q, (0, .600, .905), (0, .640, 1.13), .017, .022), .035)
+    return np.minimum(f, g_)
+put('dash', field_mesh(brk, [-.13, .34, .77], [.52, .88, 1.24], .012 if FAST else .0075, .6 if FAST else .34), 'Cage')
 for x in np.linspace(-.5, .5, 5):
     z = 1.285 - .20 * (x / .66) ** 2 - .108
     put('dash', box(.13, .026, .012, .005).move([x, .600, z + .006]), 'Dark')
@@ -715,7 +792,10 @@ for x in np.linspace(-.5, .5, 5):
 put('console', box(.175, .19, 1.86, .035).move([0, FL + .085, -.02]), 'Dark')
 for s in (1, -1):
     put('console', box(.006, .008, 1.70, .002).move([s * .083, FL + .150, -.02]), 'Glow')
-put('console', box(.150, .065, .34, .028).move([0, FL + .215, .22]), 'Leather')
+put('console', box(.150, .050, .30, .022).move([0, FL + .205, .16]), 'Leather')
+put('console', box(.130, .050, .285, .022).move([.094, .512, .475]), 'Leather')      # подлокотник под правую руку
+put('console', box(.050, .09, .16, .015).move([.075, .445, .47]), 'Dark')
+put('console', sweep(np.stack([np.full(12, .160), np.full(12, .505), np.linspace(.35, .60, 12)], 1), circ(.003, 6)), 'Thread')
 put('console', box(.150, .065, .30, .028).move([0, FL + .215, -.72]), 'Leather')
 top = FL + .182
 def flatp(w, z0, z1, y):
@@ -726,7 +806,9 @@ put('console', flatp(.135, -.20, -.06, top + .002), 'Screen3')
 put('console', lathe([(0, .030), (.026, .029), (.030, .026), (.032, .004), (.036, 0)], 32).move([0, top, -.30]), 'Chrome')
 put('console', lathe([(.0365, .0), (.0405, .003), (.044, 0)], 32).move([0, top, -.30]), 'Glow')
 # джойстик под правой рукой пилота
-J = A([.040, FL + .180, .56])
+J = A([.104, .448, .668])
+put('console', lathe([(0, -.045), (.050, -.045), (.058, -.038), (.058, -.004), (.054, 0), (0, 0)], 32).move(J), 'Dark')
+put('console', box(.11, .05, .10, .02).move([.055, .405, .668]), 'Dark')
 put('stick', lathe([(0, .012), (.046, .012), (.054, .008), (.056, 0)], 32).move(J), 'Metal')
 put('stick', lathe([(.047, .0125), (.050, .0145), (.053, .0125)], 32).move(J), 'Glow')
 def stickf(p):
@@ -739,11 +821,27 @@ put('stick', field_mesh(stickf, J - .07, J + [.07, .22, .08], .006, .5), 'Leathe
 put('stick', box(.013, .030, .010, .004).rot('x', -.3).move(J + [0, .140, .036]), 'Signal')
 put('stick', box(.016, .008, .016, .003).move(J + [0, .196, .018]), 'Signal')
 put('stick', box(.026, .006, .014, .003).move(J + [0, .186, -.004]), 'Chrome')
-for x in (.27, .43):
-    put('pedals', box(.085, .15, .014, .006).rot('x', -.55).move([x, FL + .11, 1.10]), 'Metal')
+# рычаг высоты под левой рукой: вверх, значит выше
+LV = A([.622, .470, .760])
+put('console', box(.072, .048, .29, .020).move([.622, .508, .475]), 'Leather')
+put('console', box(.050, .10, .30, .018).move([.640, .452, .54]), 'Dark')
+put('console', box(.040, .070, .085, .012).move([.632, .462, .755]), 'Metal')
+def levf(p):
+    q = p - LV
+    f = sd_cap(q, (0, 0, 0), (0, .060, -.030), .015, .011)
+    f = smin(f, sd_cap(q, (0, .060, -.030), (0, .104, -.092), .011, .012), .02)
+    return smin(f, sd_cap(q, (-.034, .108, -.100), (.032, .108, -.100), .0185, .0185), .018)
+put('lever', field_mesh(levf, LV + [-.07, -.03, -.14], LV + [.07, .15, .04], .0055, .5), 'Leather')
+put('lever', box(.016, .010, .012, .003).move(LV + [-.012, .124, -.106]), 'Signal')
+put('lever', box(.012, .008, .020, .003).move(LV + [.018, .125, -.102]), 'Chrome')
+put('lever', lathe([(0, -.022), (.020, -.022), (.022, -.018), (.022, .018), (.020, .022), (0, .022)], 24).rot('z', np.pi / 2).move(LV), 'Metal')
+for x in (.25, .48):                                       # рельсы регулировки педалей
+    put('pedals', box(.012, .010, .34, .003).move([x, FL + .008, 1.11]), 'Metal')
+for x in (.25, .48):
+    put('pedals', box(.085, .15, .014, .006).rot('x', -.55).move([x, FL + .090, 1.165]), 'Metal')
     for k in range(4):
-        put('pedals', box(.070, .008, .008, .003).rot('x', -.55).move([x, FL + .065 + k * .030, 1.086 + k * .018 - .01]), 'Dark')
-    put('pedals', tube([[x, FL + .06, 1.14], [x, FL + .02, 1.23]], .009, 8, 0), 'Metal')
+        put('pedals', box(.070, .008, .008, .003).rot('x', -.55).move([x, FL + .045 + k * .030, 1.151 + k * .018 - .01]), 'Dark')
+    put('pedals', tube([[x, FL + .05, 1.195], [x, FL + .012, 1.245]], .009, 8, 0), 'Metal')
 
 
 # ---------- манекен (локально к креслу, рост 180) ----------
@@ -760,22 +858,24 @@ def manf(p):
     f = smin(f, sd_cap(q, kn, [.115, .06, .60], .057, .040), .03)
     f = smin(f, sd_cap(q, [.115, .045, .59], [.120, .035, .74], .038, .032), .03)
     sh = bk_(A([0.]), A([.60]), A([.155]))[0]
-    el = A([.235, .36, .02])
+    el = A([.262, .365, .02])
     f = smin(f, sd_cap(q, sh + [.175, 0, 0], el, .052, .042), .04)
-    f = smin(f, sd_cap(q, el, [.20, .345, .26], .040, .032), .02)
+    f = smin(f, sd_cap(q, el, [.260, .348, .27], .040, .032), .02)
     return f
 
 
 put('manikin', field_mesh(manf, [0, -.02, -.65], [.40, 1.25, 1.02], .016, .5, mirror=True), 'Manikin')
 
 # ---------- сборка, затенение, экспорт ----------
-SEATS = {'FL': (.365, FL, .39), 'FR': (-.365, FL, .39), 'RL': (.365, FL, -.578), 'RR': (-.365, FL, -.578)}
+SEATS = {'FL': (.365, FL, .39), 'FR': (-.365, FL, .39), 'RL': (.365, FL, -.566), 'RR': (-.365, FL, -.566)}
 DUCTS = {'FL': (RX, 0, RZF), 'FR': (-RX, 0, RZF), 'RL': (RX, 0, RZR), 'RR': (-RX, 0, RZR)}
 YA, YB = .615, .335
 shared = {'seat': [(SEATS[k], k) for k in SEATS], 'manikin': [(SEATS[k], k) for k in SEATS],
+          'leg': [(LEGS[k], k) for k in LEGS], 'flapA': [(LEGS[k], k) for k in LEGS], 'flapB': [(LEGS[k], k) for k in LEGS],
           'ductF': [(DUCTS[k], k) for k in ('FL', 'FR')], 'ductR': [(DUCTS[k], k) for k in ('RL', 'RR')], 'motor': [(DUCTS[k], k) for k in DUCTS],
           'rotorA': [((DUCTS[k][0], YA, DUCTS[k][2]), k) for k in DUCTS], 'rotorB': [((DUCTS[k][0], YB - .10, DUCTS[k][2]), k) for k in DUCTS]}
-piv = {'doorL': (.085, 1.44, 0), 'doorR': (-.085, 1.44, 0), 'stick': tuple(J)}
+HY = float(CP.roof(A([0.]), A([.082]))[0, 1]) - .012
+piv = {'doorL': (.082, HY, 0), 'doorR': (-.082, HY, 0), 'stick': tuple(J), 'lever': tuple(LV)}
 merged = {}
 for n_, L in parts.items():
     d = {}
@@ -791,9 +891,10 @@ for n_, d in merged.items():
         for i, (o, _) in enumerate(shared.get(n_, [((0, 0, 0), '')])):
             if i == 0:
                 ref.append((n_, k))
-                items.insert(len(ref) - 1, (m.move(o), k not in SKIP and n_ != 'manikin'))
+                items.insert(len(ref) - 1, (m.move(o), k not in SKIP and n_ not in ('manikin', 'leg', 'flapA', 'flapB')))
             else:
-                items.append(((m.scale([-1, 1, 1]) if n_ in ('ductF', 'ductR') else m).move(o), k not in SKIP and n_ != 'manikin'))
+                if n_ not in ('leg', 'flapA', 'flapB'):
+                    items.append(((m.scale([-1, 1, 1]) if n_ in ('ductF', 'ductR') else m).move(o), k not in SKIP and n_ != 'manikin'))
 gnd = Mesh(A([[-9, 0, -9], [9, 0, -9], [9, 0, 9], [-9, 0, 9]]), np.tile([0, 1., 0], (4, 1)), A([[0, 2, 1], [0, 3, 2]]))
 print('ao', flush=True)
 occ = [x for x in items]
@@ -847,6 +948,7 @@ def M_(n_, col, metal, rough, em=None, **k):
     if em:
         d['emissiveFactor'] = srgb(em)
     G_.material(n_, **d)
+M_('Cage', 'a39a90', 1., .27)
 M_('Paint', 'c3c8ce', .92, .24); M_('Inner', '2a2d31', .4, .6); M_('Dark', '121417', .35, .42); M_('Carbon', '17191c', .3, .35)
 M_('Gloss', '08090a', .2, .12); M_('Chrome', 'e4e6e8', 1., .09); M_('Metal', '9aa0a7', 1., .34); M_('Blade', 'b4b9bf', 1., .26)
 M_('Glass', '0c1218', 0., .03, a=.42, alphaMode='BLEND', doubleSided=True)
@@ -858,11 +960,22 @@ M_('Cell', '27333f', .5, .38); M_('Fabric', 'e9e4da', 0, .8); M_('Screen', '0000
 M_('Manikin', 'b9c4cf', 0, .55)
 q = 1 / 8192.
 root = G_.node(name='AERION_GT')
+def SCL(n_, suf):
+    if n_ in ('ductF', 'ductR') and suf[1] == 'R':
+        return dict(scale=[-1, 1, 1])
+    if n_ in ('leg', 'flapA', 'flapB'):
+        sx, sz = 1 if suf[1] == 'L' else -1, 1 if suf[0] == 'F' else -1
+        a = LEG['yaw'] * sx * sz / 2
+        return dict(scale=[sx, 1, sz], rotation=[0., float(np.sin(a)), 0., float(np.cos(a))])
+    return {}
+ck = merged['cage']['Cage']                                # загрузка каркаса по расчёту, в альфа-канале
+dq, iq = cKDTree(np.vstack([CX])).query(ck.V, k=4)
+ck.a = ((CU[iq] / np.maximum(dq, .004) ** 2).sum(1) / (1 / np.maximum(dq, .004) ** 2).sum(1))
 for n_, d in merged.items():
     p0 = A(piv.get(n_, (0, 0, 0)), float)
     mi = G_.mesh(n_, [(m, k, AO[(n_, k)]) for k, m in d.items()], q, p0)
     for o, suf in shared.get(n_, [(tuple(p0), '')]):
-        nd = G_.node(root, name=n_ + ('_' + suf if suf else ''), translation=[float(v) for v in o], **(dict(scale=[-1, 1, 1]) if n_ in ('ductF', 'ductR') and suf[1] == 'R' else {}))
+        nd = G_.node(root, name=n_ + ('_' + suf if suf else ''), translation=[float(v) for v in o], **SCL(n_, suf))
         G_.node(nd, name=n_ + '_geo', mesh=mi, scale=[q] * 3)
 out = '/home/claude/ours/model/aerion-gt.glb'
 G_.save(out)
@@ -871,7 +984,7 @@ print('габариты', V.min(0), V.max(0))
 
 # запасы над головой и до колен: измеряем по сетке, а не на глаз
 res = {}
-cn = merged['doorL']['Glass'] + merged['canopy']['Glass']
+cagef, doorf = field(CP, RB, .0045), field(CP, DR, .0045)
 man = merged['manikin']['Manikin']
 for hgt in (165, 180, 190):
     k = hgt / 180
@@ -881,9 +994,8 @@ for hgt in (165, 180, 190):
         mv = man.V.copy()
         mv = (mv - [0, .10, hipz]) * k + [0, .10, hipz] + SEATS[key]
         head = mv[mv[:, 1] > mv[:, 1].max() - .25]
-        t_ = cKDTree(cn.V)
         # до внутренней поверхности остекления
-        up = min(np.min(np.where((np.hypot(cn.V[:, 0] - v[0], cn.V[:, 2] - v[2]) < .04), cn.V[:, 1] - v[1], 9)) for v in head[::5])
+        up = min(-CP.sd(head).max(), cagef(head).min(), doorf(head).min())
         knee = mv[(mv[:, 1] > .5) & (mv[:, 2] > SEATS[key][2] + .36) & (np.abs(mv[:, 0] - SEATS[key][0]) < .19)]
         if key == 'FL':
             ob = np.vstack([merged['dash'][q_].V for q_ in merged['dash']])
@@ -892,7 +1004,13 @@ for hgt in (165, 180, 190):
         kq = cKDTree(ob).query(knee)
         kd = kq[0].min()
         print(hgt, key, 'колено', knee[kq[0].argmin()].round(2), ob[kq[1][kq[0].argmin()]].round(2))
+        if key == 'FL':
+            pt = lambda *q: (bk_(A([q[0]]), A([q[1]]), A([q[2]]))[0] - [0, .10, hipz]) * k + [0, .10, hipz] + SEATS[key]
+            sR, sL, ey = pt(-.175, .60, .155), pt(.175, .60, .155), pt(0, .815, .27)
+            dst = lambda a, b: int(round(np.linalg.norm(A(a) - b) * 100))
+            pc = pd(A([[.5]]), A([[.5]]))[0, 0]
+            row['reach'] = dict(stick=dst(sR, J + [0, .12, 0]), lever=dst(sL, LV + [0, .108, -.10]), touch=dst(sR, MC), handle=dst(sR, [0, hy - .05, .10]), eye=dst(ey, pc), down=int(round(np.degrees(np.arctan2(ey[1] - pc[1], pc[2] - ey[2])))))
         row[r_] = dict(head=round(float(up) * 1000), knee=round(float(kd) * 1000))
     res[hgt] = row
 print(json.dumps(res))
-json.dump(dict(fit=res, size=(V.max(0) - V.min(0)).round(3).tolist(), tris=tot), open('/home/claude/ours/model/fit.json', 'w'))
+json.dump(dict(fit=res, cage=cage_info, size=(V.max(0) - V.min(0)).round(3).tolist(), tris=tot), open('/home/claude/ours/model/fit.json', 'w'))
