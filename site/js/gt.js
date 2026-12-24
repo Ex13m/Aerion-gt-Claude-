@@ -82,7 +82,7 @@ export class GT {
     return {
       Paint: ao(new T.MeshPhysicalMaterial({ color: '#c5cad0', metalness: .94, roughness: .24, clearcoat: 1, clearcoatRoughness: .035 }), 1), Inner: S('#23262a', .4, .62), Dark: S('#101215', .35, .40), Carbon: S('#1a1c20', .45, .30, {}, 2), Gloss: S('#07080a', .3, .12), Chrome: S('#e6e8ea', 1, .08), Metal: S('#9aa0a7', 1, .32, {}, 6), Blade: S('#b9bec4', 1, .24), Glass: glass, Cage: S('#a89f95', 1, .26, {}, 5),
       LampFront: E('#f3f8ff', 5), LampHead: E('#eef6ff', 5), LampRear: E('#ff140c', 4), LampTurn: E('#ff7a10', 0), LampTail: E('#ffffff', 2), Port: E('#ff1e14', 1.6), Starboard: E('#12d862', 1.6), Ring: E('#6fd6ff', 2.4), Glow: E('#6fd6ff', 1.1), Signal: S('#ff631f', 0, .42, { emissive: '#ff4a0a', emissiveIntensity: .35 }),
-      Leather: S('#e6dfd3', 0, .50, {}, 3), Quilt: S('#e6dfd3', 0, .47, {}, 3), Suede: S('#17191c', 0, .95, {}, 4), Thread: S('#b98a55', 0, .6), Belt: S('#15181c', 0, .7, {}, 7), Cell: S('#27333f', .55, .36), Fabric: S('#e9e4da', 0, .8, {}, 7), Manikin: S('#b7c3cf', 0, .5),
+      Leather: S('#e6dfd3', 0, .50, {}, 3), Quilt: S('#e6dfd3', 0, .47, {}, 3), Suede: S('#17191c', 0, .95, {}, 4), Thread: S('#b98a55', 0, .6), Cord: S('#1a1310', 0, .5, { emissive: '#ff4a10', emissiveIntensity: 0 }), Belt: S('#15181c', 0, .7, {}, 7), Cell: S('#27333f', .55, .36), Fabric: S('#e9e4da', 0, .8, {}, 7), Manikin: S('#b7c3cf', 0, .5),
       Screen: new T.MeshBasicMaterial(), Screen2: new T.MeshBasicMaterial(), Screen3: new T.MeshBasicMaterial(),
     };
   }
@@ -135,10 +135,13 @@ export class GT {
       const L = n['leg_' + q], fl = Math.max(ss(0, .38, gear), ss(0, .2, e)), sw = Math.max(ss(.30, 1, gear), ss(0, .3, e)); L.quaternion.copy(this.q0['leg_' + q]).multiply(Q1.setFromAxisAngle(AX, -(1.48 * (1 - sw) + sq * 2.6) * sz)); L.visible = sw > .002 || fl > .01;
       for (const [f, s] of FLAP) { const F = n[f + '_' + q], q0 = this.q0[f + '_' + q]; F.quaternion.copy(q0); O1.set(s * .0455 * sx, -.0655, 0).applyQuaternion(q0); F.position.add(O1); F.quaternion.multiply(Q1.setFromAxisAngle(AZ, s * 1.75 * fl * sx)); }
     });
-    const d = o.doors || 0, a = 1.24 * ss(0, 1, d); n.doorL.rotation.z = a; n.doorR.rotation.z = -a; n.doorL.position.y += .05 * d; n.doorR.position.y += .05 * d;
+    // дверь: сначала штыри выходят из дуг, потом подъём вокруг оси петель; боковое стекло можно сбросить
+    const d = o.doors || 0, pin = ss(0, .14, d), a = 1.326 * ss(.10, 1, d), ej = o.eject || 0; n.doorL.rotation.z = a; n.doorR.rotation.z = -a;
+    for (const s of [1, -1]) { const k = s > 0 ? 'L' : 'R', D = n['door' + k]; for (const q of ['pane_', 'pinA_', 'pinB_']) { const m = n[q + k]; m.position.copy(D.position); m.rotation.set(0, 0, D.rotation.z); if (q !== 'pane_') m.position.z += (q === 'pinA_' ? -1 : 1) * .040 * Math.max(pin, ss(0, .06, ej)); } if (ej > 0 && o.flip) this.drop(n['pane_' + k], s, ej, o.flip); }
     this.hidden.forEach(h => h.visible = e > .001 || !!d); n.stick.rotation.set(-(o.sy || 0) * .25, 0, -(o.sx || 0) * .28); n.lever.rotation.set(-(o.up || 0) * .20, 0, 0); n.pedals.position.z += 0;
     this.discM.uniforms.k.value = ss(.35, .9, o.thr ?? 0) * (1 - e); this.discM.uniforms.t.value = t;
     this.mans.forEach(m => { m.visible = !!o.man; const k = (o.man || 180) / 180; m.scale.setScalar(k); m.position.y = H[m.name].y + .10 * (1 - k) + lift + EX.seat[1] * ss(EX.seat[3], EX.seat[3] + .62, e); m.position.z = H[m.name].z - .06 * (1 - k); });
+    M.Cord.emissiveIntensity = o.flip ? 1.1 : 0;
     // показ одного каркаса
     const only = o.show === 'cage'; if (only || this.wasOnly) { this.wasOnly = only; for (const k in n) { if (/^(manikin|battery|cables|avionics|chute)/.test(k)) continue; n[k].visible = !only || /^(cage|frame|tub|seat|sill|leg)/.test(k); } if (only) n.frame.visible = true; } DET.uHeat.value = o.heat || 0;
     // огни
@@ -146,6 +149,12 @@ export class GT {
     em('LampFront', L ? 4 + L * 2.2 : .25); em('LampHead', L > 1 ? 13 : L ? 2 : .3); em('LampRear', (L ? 2.6 : .25) + (o.brake || 0) * 7); em('LampTail', L ? 1.4 + (bl ? 14 : 0) : .1); em('Port', L ? 1.5 : .2); em('Starboard', L ? 1.4 : .2); const tn = o.turn && (t % .8) < .45; em('LampTurn', tn ? 6 : .5);
     M.Ring.userData.c = M.Glow.userData.c = this.accent; em('Ring', (L ? 2.3 : .5) * pulse); em('Glow', (o.inside ? .62 : 1.25) * (L ? 1 : .6)); M.Glass.opacity = o.inside ? .06 : .40; this.hud.visible = !!(o.inside && o.fly);
     this.rescue(o.res, t);
+  }
+  // сброс бокового стекла у перевёрнутой машины: толчок наружу, затем падение плашмя. f: нормаль и расстояние до земли
+  drop(m, s, e, f) {
+    if (!this.pc) { const b = new T.Box3(); this.n.pane_L.children[0].traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox); } }); this.pc = b.getCenter(new T.Vector3()).multiplyScalar(this.unit); }
+    const N = V1.set(...f.n), c0 = this.pc.clone(); c0.x *= s; const p0 = m.position.clone(), a = c0.clone().add(p0), z = a.z, b = new T.Vector3(s * 1.98, (f.d - .10 - N.z * z) / N.y, z), q = new T.Quaternion().setFromUnitVectors(O1.set(.90 * s, .43, 0).normalize(), N), u = ss(0, .30, e) * .22 + e * .78, w = Math.max(0, (e - .10) / .90) ** 2;
+    m.quaternion.slerp(q, ss(.12, 1, e)); a.x += (b.x - a.x) * u; a.y += (b.y - a.y) * w; m.position.copy(a.sub(c0.applyQuaternion(m.quaternion)));
   }
   // купола и пиропатроны. r: {t: секунды после команды, drop: сколько уже пролетели, fwd: скорость вперёд, land: секунды после касания}
   rescue(r, t) {

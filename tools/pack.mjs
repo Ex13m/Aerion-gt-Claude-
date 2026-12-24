@@ -7,7 +7,7 @@ const z=b=>zlib.deflateSync(b,{level:9}).toString('base64');
 js('gt.json',{z:z(fs.readFileSync('model/pack.glb'))});fs.copyFileSync('model/aerion-gt.glb','site/aerion-gt.glb');
 js('gt-lite.json',{z:z(fs.readFileSync('model/lite.glb'))});
 js('glb.json',{z:z(fs.readFileSync('model/aerion-gt.glb'))});
-const fj=JSON.parse(fs.readFileSync('model/fit.json'));js('fit.json',{...fj.fit,cage:fj.cage,size:fj.size});
+const fj=JSON.parse(fs.readFileSync('model/fit.json'));js('fit.json',{...fj.fit,cage:fj.cage,door:fj.door,size:fj.size});
 // рельеф: разности по двум осям, зигзаг, байты по плоскостям
 const N=1025,d=new Uint16Array(fs.readFileSync(M+'campiglio.bin').buffer.slice(0)),h=new Uint16Array(fs.readFileSync(M+'campiglio.bin').buffer.slice(0,0));
 const raw=fs.readFileSync(M+'campiglio.bin'),H=new Uint16Array(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length)),b=Buffer.alloc(N*N*2);

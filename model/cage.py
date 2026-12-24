@@ -115,14 +115,22 @@ class Canopy:
 
 # ---------- линии реза дверей ----------
 sp = lambda x, k=.05: .5 * (x + np.sqrt(x * x + k * k))
-zfront = lambda y: 1.120 - 1.24 * sp(y - .77) - .08 * (y - .77)
-zrear = lambda y: -1.335 + .31 * sp(y - .80) + .06 * (y - .80)
+zfront = lambda y: 1.120 - 1.36 * sp(y - .77) + .04 * (y - .77)
+zrear = lambda y: -1.335 + .41 * sp(y - .80) - .04 * (y - .80)
 zmain = lambda y: -.315 + .14 * (y - .75)
 hinge = lambda z: .082 + .235 * step(-.34, .24, z) + .075 * step(-.55, -1.12, z)
 
 
+spd = lambda x, k=.05: .5 * (1 + x / np.sqrt(x * x + k * k))
+
+
 def door(V, sgn, gap=0.):
-    return np.minimum.reduce([zfront(V[:, 1]) - V[:, 2] - gap, V[:, 2] - zrear(V[:, 1]) - gap, sgn * V[:, 0] - hinge(V[:, 2]) - gap])
+    """Расстояние внутрь двери. У кольцевых каналов шов уходит от них, чтобы угол двери не цеплял гондолу."""
+    x, y, z = sgn * V[:, 0], V[:, 1], V[:, 2]
+    b, db_ = .85 * sp(x - 1.17, .07), .85 * spd(x - 1.17, .07)
+    f = (zfront(y) - z - b) / np.sqrt(1 + (1.36 * spd(y - .77) - .04) ** 2 + db_ ** 2)
+    r = (z - zrear(y) - b) / np.sqrt(1 + (.41 * spd(y - .80) - .04) ** 2 + db_ ** 2)
+    return np.minimum.reduce([f - gap, r - gap, x - hinge(z) - gap])
 
 
 # ---------- кривые каркаса ----------
@@ -149,7 +157,7 @@ def hoop(C, zc, off, v0=.02, n=60):
         P = C.at(z, th)
         z = .5 * z + .5 * zc(P[:, 1])
     P = C.at(z, th)
-    return P - C.normal(P) * off
+    return P - C.normal(P) * (off(P)[:, None] if callable(off) else off)
 
 
 def inset(C, P, off):
@@ -161,14 +169,14 @@ thin = lambda P, k, a=0: P[np.round(np.linspace(a, len(P) - 1, k)).astype(int)]
 
 def ribs(C):
     R = []
-    fr = hoop(C, lambda y: zfront(y) + .036, .019)
-    mn = hoop(C, zmain, .040)
-    rr = hoop(C, lambda y: zrear(y) - .036, .016)
+    fr = hoop(C, lambda y: zfront(y) + .055, .019)
+    mn = hoop(C, zmain, lambda P: .040 + .034 * step(.055, .15, P[:, 0]))
+    rr = hoop(C, lambda y: zrear(y) - .045, .016)
     f = lambda h, y: h[np.argmin(np.abs(h[:, 1] - y))]
     # дуги с ногами, ноги уходят под кузов к раме
-    R.append(Rib(np.vstack([[[.835, .30, 1.02], [.775, .600, 1.10], [.705, .690, 1.12]], thin(fr, 14, 7)]), [.035, .033, .030, .031, .033, .033], 'front', (.5, 0), True, (False, False)))
-    R.append(Rib(np.vstack([[[.915, .30, -.30], [.862, .590, -.31], [.800, .690, -.315]], thin(mn, 14, 6)]), [.037, .035, .030, .029, .031, .033], 'main', (.5, 0), True, (False, False)))
-    R.append(Rib(np.vstack([[[.800, .30, -1.22], [.735, .625, -1.29], [.672, .725, -1.34]], thin(rr, 14, 7)]), [.029, .027, .023, .023, .025, .026], 'rear', (.5, 0), True, (False, False)))
+    R.append(Rib(np.vstack([[[.835, .30, 1.10], [.775, .600, 1.170], [.700, .690, 1.172]], thin(fr, 14, 7)]), [.035, .033, .030, .031, .033, .033], 'front', (.5, 0), True, (False, False)))
+    R.append(Rib(np.vstack([[[.895, .30, -.30], [.822, .590, -.31], [.757, .690, -.315]], thin(mn, 14, 6)]), [.037, .035, .030, .029, .031, .033], 'main', (.5, 0), True, (False, False)))
+    R.append(Rib(np.vstack([[[.800, .30, -1.30], [.735, .625, -1.375], [.668, .725, -1.395]], thin(rr, 14, 7)]), [.029, .027, .023, .023, .025, .026], 'rear', (.5, 0), True, (False, False)))
     # хребет: два рельса, спереди и сзади расходятся вилкой
     z = np.linspace(zfront(1.38) + .02, zrear(1.41) - .03, 40)
     x = np.maximum(hinge(z) - .034, .046)
@@ -177,15 +185,15 @@ def ribs(C):
     a = f(fr, 1.02)
     zz = np.linspace(a[2], 1.60, 9)
     v = np.interp(zz, [a[2], 1.05, 1.32, 1.60], [(a[1] - C.y0(a[2])) / C.h(a[2]), .36, .17, .05])
-    R.append(Rib(np.vstack([inset(C, C.side(zz, v), .012), [[.545, .60, 1.66]]]), [.024, .0185, .0175, .019, .024], 'visor', (.7, .4), True, (True, False)))
+    R.append(Rib(np.vstack([inset(C, C.side(zz, v), .012), [[.545, .60, 1.66]]]), [.022, .0185, .0175, .019, .024], 'visor', (.12, .4), True, (True, False)))
     # задние подкосы под обтекателем
     zz = np.linspace(rr[-1][2] - .01, -1.72, 9)
     R.append(Rib(np.vstack([inset(C, C.roof(zz, np.linspace(.125, .225, 9)), .036), [[.33, .72, -1.80], [.46, .60, -1.74]]]), [.020, .017, .016, .018, .022], 'stay', (.6, .4), True, (True, False)))
     b = f(rr, 1.06)
     R.append(Rib([b, [.565, .93, -1.40], [.520, .79, -1.56], [.500, .62, -1.69]], [.018, .015, .016, .021], 'root', (.7, .4), True, (True, False)))
     # раскос главной дуги к полу впереди
-    m = f(mn, .98)
-    R.append(Rib([m + [0, 0, 0], [.728, .80, -.43], [.790, .62, -.55], [.850, .40, -.65]], [.022, .019, .019, .023], 'brace', (.7, .4), True, (True, False)))
+    m = np.array([.757, .690, -.315])
+    R.append(Rib([m, [.795, .60, -.42], [.828, .50, -.53], [.862, .38, -.64]], [.022, .019, .019, .023], 'brace', (.7, .4), True, (True, False)))
     return R
 
 
@@ -193,7 +201,7 @@ def door_ribs(C):
     """Рамка двери с продольным брусом: в закрытом положении защёлкивается между дугами."""
     R = []
     g = .020
-    fr = hoop(C, lambda y: zfront(y) - g, .010, .03)
+    fr = hoop(C, lambda y: zfront(y) - g * np.sqrt(1 + (1.36 * spd(y - .77) - .04) ** 2), .010, .03)
     rr = hoop(C, lambda y: zrear(y) + g, .010, .03)
     cut = lambda P: P[P[:, 0] > hinge(P[:, 2]) + .016]
     fr, rr = cut(fr), cut(rr)
@@ -205,15 +213,16 @@ def door_ribs(C):
     R.append(Rib(inset(C, C.side(z, np.full(40, .035)), .010), .0135, 'db', link=(False, False), k=.03))
     # продольный брус отделяет боковое окно от стекла крыши
     a, b = fr[np.argmin(np.abs(fr[:, 1] - 1.235))], rr[np.argmin(np.abs(rr[:, 1] - 1.225))]
-    a, b = a + [0, 0, .052], b - [0, 0, .052]              # концы уходят в дуги, как защёлки
+    a, b = a - [0, 0, .004], b + [0, 0, .004]              # до дуг остаётся зазор, держат выдвижные штыри
     z = np.linspace(a[2], b[2], 28)
     va, vb = [(q[1] - C.y0(q[2])) / C.h(q[2]) for q in (a, b)]
     v = np.interp(z, [b[2], -.75, -.2, .15, a[2]], [vb, .755, .775, .785, va])
-    R.append(Rib(inset(C, C.side(z, v), .012), [.010, .0165, .0175, .0165, .0165, .0165, .0175, .0165, .010], 'cant', (0, 0), k=.06))
+    R.append(Rib(inset(C, C.side(z, v), .012), [.0175, .0165, .0165, .0165, .0175], 'cant', (0, 0), k=.03))
+    C.cantv = lambda q: np.interp(q, z[::-1], v[::-1])
     return R
 
 
-def field(C, R, outer, sym=True):
+def field(C, R, outer, sym=True, keep=False):
     """Гладкое объединение стержней. outer: насколько рёбра выступают над стеклом."""
     allp = np.vstack([r.P for r in R])
     near = cKDTree(allp)
@@ -235,6 +244,10 @@ def field(C, R, outer, sym=True):
         e = np.flatnonzero((d < .03) & (q[:, 1] > .80))      # срезаем заподлицо со стеклом
         if len(e) and outer is not None:
             d[e] = smax(d[e], C.sd(q[e]) - outer, .016)
+        if keep:                                             # место под дверь: каркас отступает от неё с запасом
+            e = np.flatnonzero((d < .05) & (q[:, 1] > .74))
+            if len(e):
+                d[e] = smax(d[e], np.minimum(door(q[e], 1, -.009), C.sd(q[e]) + .029), .008)
         out[i] = d
         return out
     return fn

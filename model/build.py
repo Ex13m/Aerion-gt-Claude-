@@ -178,8 +178,9 @@ lower = clip(lower, lambda V: plan(V[:, 0], V[:, 2]) * -1 + .19)
 g = .0035
 hatchF = lambda V: rrect(V[:, 0], V[:, 2], 0, 2.24, .235, .185, .07)
 hatchR = lambda V: rrect(V[:, 0], V[:, 2], 0, -2.515, .25, .135, .06)
+GD = .0066                                                # шов двери: после отбортовки остаётся около 6 мм
 isdoor = lambda V: np.maximum(door(V, 1), door(V, -1))
-fixed = clip(upper, lambda V: -isdoor(V) - g)
+fixed = clip(upper, lambda V: -isdoor(V) - GD)
 nose = clip(fixed, lambda V: V[:, 2])
 rear = clip(fixed, lambda V: -V[:, 2])
 for nm, m, ht in (('nose', nose, hatchF), ('tail', rear, hatchR)):
@@ -196,21 +197,39 @@ C = clip(C, above)
 WIN = lambda V: rrect(np.abs(V[:, 0]) / (1 + .45 * (V[:, 2] + 1.55)), V[:, 2], .152, -1.545, .118, .275, .085)   # заднее окно, две створки
 LOU = lambda V: rrect(V[:, 0] / (1 + .5 * (V[:, 2] + 2.06)), V[:, 2], 0, -2.075, .165, .118, .055)
 back_ = lambda V: zrear(V[:, 1]) - .036 - V[:, 2]
+DR = door_ribs(CP)
+zz = np.linspace(-1.14, .30, 200)                         # ось петель выше самой высокой точки кромки: дверь сразу уходит от хребта
+AXH = A([.084, float(CP.roof(zz, hinge(zz) + .004)[:, 1].max()) + .016])
+print('ось петель', AXH.round(4))
+vof = lambda V: (V[:, 1] + CP.dip(V[:, 0], V[:, 2]) - CP.y0(V[:, 2])) / CP.h(V[:, 2])
+def low(V):                                               # боковое стекло лежит внутри рамки, не под рёбрами, иначе его не сбросить
+    s_ = np.linalg.norm(CP.side(V[:, 2], np.clip(vof(V), 0, .97) + .02) - CP.side(V[:, 2], np.clip(vof(V), 0, .97)), axis=1) / .02
+    return np.minimum.reduce([(CP.cantv(V[:, 2]) - vof(V)) * s_ - .0205, door(V, 1, .0350), (vof(V) - .035) * s_ - .0170])
 for nm, s in (('doorL', 1), ('doorR', -1)):
-    a, b = panel(clip(upper, lambda V: door(V, s, g)))
+    a, b = panel(clip(upper, lambda V: door(V, s, GD)), .012)
     put(nm, a, 'Paint'), put(nm, b, 'Inner')
-    gl = clip(C, lambda V: door(V, s, g + .001))
-    put(nm, gl, 'Glass')
-    # внутренняя обшивка двери и подсветка
-    zz = np.linspace(-1.16, .98, 40)
-    xx = s * (wat(zz) - .040)
-    put(nm, sweep(np.stack([xx, np.full(40, .668), zz], 1), circ(.030, 12, .045), closed=False), 'Leather')
-    put(nm, sweep(np.stack([xx - s * .028, np.full(40, .628), zz], 1), circ(.005, 6)), 'Glow')
+    gl = clip(C, lambda V: door(V, s, GD - .001))
+    put(nm, clip(gl, lambda V: (vof(V) - CP.cantv(V[:, 2]))), 'Glass')
+    if s > 0:
+        pn = clip(gl, low)
+        put('pane', pn, 'Glass')
+        put('pane', trim(pn, .0030, .0025, -.001), 'Cord')  # отрывной шнур по периметру
+    # обшивка с вырезом под стойку, подсветка
+    for z0, z1 in ((-.205, .97), (-1.14, -.425)):
+        zz = np.linspace(z0, z1, 26)
+        xx, yy = s * (wat(zz) - .034), CP.y0(zz) + .030
+        put(nm, sweep(np.stack([xx, yy, zz], 1), circ(.017, 12, .019), closed=False), 'Leather')
+        put(nm, sweep(np.stack([xx - s * .014, yy - .013, zz], 1), circ(.0035, 6)), 'Glow')
     hz = np.linspace(.50, .68, 8)                       # ручка
     hx = wat(hz) + .17
     put(nm, sweep(np.stack([s * hx, hull_top(hx, hz) + .004, hz], 1), circ(.011, 8, .006)), 'Chrome')
+    for z in (-.18, -.80):                               # петли: ушко на двери
+        x1 = hinge(A([z]))[0] + .034
+        p1 = CP.roof(A([z]), A([x1]))[0]
+        put(nm, sweep(A([[s * AXH[0], AXH[1], z], [s * (AXH[0] * .5 + x1 * .5), AXH[1] - .001, z], [s * x1, p1[1] + .001, z]]), circ(.016, 10, .006), up=(0, 1, 0)), 'Cage')
+        put(nm, lathe([(0, -.022), (.0105, -.022), (.0115, -.020), (.0115, .020), (.0105, .022), (0, .022)], 18).rot('x', np.pi / 2).move([s * AXH[0], AXH[1], z]), 'Cage')
 # неподвижное остекление: козырёк спереди и окно в корме
-cf = clip(C, lambda V: np.minimum(-isdoor(V) - g - .001, V[:, 2] - (zrear(V[:, 1]) - .036)))
+cf = clip(C, lambda V: np.minimum(-isdoor(V) - GD + .001, V[:, 2] - (zrear(V[:, 1]) - .036)))
 put('canopy', cf, 'Glass')
 zz = np.r_[np.linspace(1.16, 1.90, 40), 1.95, 1.968]
 P = np.stack([wat(zz), CP.y0(zz) + .006, zz], 1)
@@ -245,15 +264,24 @@ print('cage', flush=True)
 RB = ribs(CP)
 cage_info, CX, CU = analyse(RB)
 cc_ = .017 if FAST else .0072
-K_ = field_mesh(field(CP, RB, .0045), [0, .27, -1.88], [.99, 1.50, 1.74], cc_, .5 if FAST else .17, mirror=True)
+K_ = field_mesh(field(CP, RB, .0045, keep=True), [0, .27, -1.88], [.99, 1.50, 1.74], cc_, .5 if FAST else .17, mirror=True)
 put('cage', K_, 'Cage')
-DR = door_ribs(CP)
 dm = field_mesh(field(CP, DR[4:], .0050, False), [0, .68, -1.42], [.84, 1.50, 1.18], .017 if FAST else .0065, .5 if FAST else .20)
 put('doorL', dm, 'Cage'), put('doorR', dm.scale([-1, 1, 1]), 'Cage')
 for r_ in DR[:4]:                                         # тонкая рамка двери по кромкам стекла
     P = thin(r_.P, 34)
     m = sweep(P, circ(.0125, 10, .0105), up=CP.normal(P))
     put('doorL', m, 'Gloss'), put('doorR', m.scale([-1, 1, 1]), 'Gloss')
+cr = DR[4].P                                              # штыри: выдвигаются из торцов балки в гнёзда дуг
+for nm, e, sg in (('pinA', cr[0], 1), ('pinB', cr[-1], -1)):
+    m = lathe([(0, 0), (.0075, 0), (.0075, .040), (.0055, .045), (0, .045)], 16).rot('x', np.pi / 2 * sg)
+    put(nm, m.move(e - [0, 0, sg * .004]), 'Chrome')
+for z in (-.18, -.80):                                    # петли: вилка на хребте
+    for dz in (-.031, .031):
+        for s in (1, -1):
+            put('cage', lathe([(0, -.0075), (.0105, -.0075), (.0115, -.006), (.0115, .006), (.0105, .0075), (0, .0075)], 18).rot('x', np.pi / 2).move([s * AXH[0], AXH[1], z + dz]), 'Suede')
+            q0 = CP.roof(A([z]), A([.050]))[0]
+            put('cage', sweep(A([[s * .048, q0[1] - .006, z + dz], [s * .070, AXH[1] - .004, z + dz], [s * AXH[0], AXH[1], z + dz]]), circ(.0065, 8, .007), up=(0, 0, 1)), 'Suede')
 mh = RB[1]                                                # мягкие накладки у голов
 k = (mh.P[:, 1] > 1.02) & (mh.P[:, 0] > .13)
 P = mh.P[k][::8] - CP.normal(mh.P[k][::8]) * .030
@@ -620,7 +648,7 @@ def loft(rows, mat, inward=True):
     j = (np.arange(k - 1)[:, None] * n + (np.arange(n)[None] + 1) % n).ravel()
     m = fix(Mesh(V.reshape(-1, 3), N.reshape(-1, 3), np.vstack([np.stack([i, j, j + n], 1), np.stack([i, j + n, i + n], 1)])))
     put('tub', m, mat)
-SH = np.stack([c0[:, 0], hull_top(np.abs(c0[:, 0]), c0[:, 1]) - .022, c0[:, 1]], 1)
+SH = np.stack([c0[:, 0], hull_top(np.abs(c0[:, 0]), c0[:, 1]) - .044, c0[:, 1]], 1)
 shelf = []
 for q_ in np.linspace(0, 1, 7):
     shelf.append(SH * (1 - q_) + ringrow(1.0, .715) * q_)
@@ -870,12 +898,17 @@ put('manikin', field_mesh(manf, [0, -.02, -.65], [.40, 1.25, 1.02], .016, .5, mi
 SEATS = {'FL': (.365, FL, .39), 'FR': (-.365, FL, .39), 'RL': (.365, FL, -.566), 'RR': (-.365, FL, -.566)}
 DUCTS = {'FL': (RX, 0, RZF), 'FR': (-RX, 0, RZF), 'RL': (RX, 0, RZR), 'RR': (-RX, 0, RZR)}
 YA, YB = .615, .335
-shared = {'seat': [(SEATS[k], k) for k in SEATS], 'manikin': [(SEATS[k], k) for k in SEATS],
+AXL = (float(AXH[0]), float(AXH[1]), 0.)
+shared = {'pane': [(AXL, 'L'), ((-AXL[0], AXL[1], 0.), 'R')], 'pinA': [(AXL, 'L'), ((-AXL[0], AXL[1], 0.), 'R')], 'pinB': [(AXL, 'L'), ((-AXL[0], AXL[1], 0.), 'R')],
+          'seat': [(SEATS[k], k) for k in SEATS], 'manikin': [(SEATS[k], k) for k in SEATS],
           'leg': [(LEGS[k], k) for k in LEGS], 'flapA': [(LEGS[k], k) for k in LEGS], 'flapB': [(LEGS[k], k) for k in LEGS],
           'ductF': [(DUCTS[k], k) for k in ('FL', 'FR')], 'ductR': [(DUCTS[k], k) for k in ('RL', 'RR')], 'motor': [(DUCTS[k], k) for k in DUCTS],
           'rotorA': [((DUCTS[k][0], YA, DUCTS[k][2]), k) for k in DUCTS], 'rotorB': [((DUCTS[k][0], YB - .10, DUCTS[k][2]), k) for k in DUCTS]}
 HY = float(CP.roof(A([0.]), A([.082]))[0, 1]) - .012
-piv = {'doorL': (.082, HY, 0), 'doorR': (-.082, HY, 0), 'stick': tuple(J), 'lever': tuple(LV)}
+piv = {'doorL': (AXH[0], AXH[1], 0), 'doorR': (-AXH[0], AXH[1], 0), 'stick': tuple(J), 'lever': tuple(LV)}
+for n_ in ('pane', 'pinA', 'pinB'):                       # координаты от оси петель
+    parts[n_] = [(m.move([-AXL[0], -AXL[1], 0]), mt) for m, mt in parts[n_]]
+MX = ('ductF', 'ductR', 'pane', 'pinA', 'pinB')
 merged = {}
 for n_, L in parts.items():
     d = {}
@@ -894,7 +927,7 @@ for n_, d in merged.items():
                 items.insert(len(ref) - 1, (m.move(o), k not in SKIP and n_ not in ('manikin', 'leg', 'flapA', 'flapB')))
             else:
                 if n_ not in ('leg', 'flapA', 'flapB'):
-                    items.append(((m.scale([-1, 1, 1]) if n_ in ('ductF', 'ductR') else m).move(o), k not in SKIP and n_ != 'manikin'))
+                    items.append(((m.scale([-1, 1, 1]) if n_ in MX else m).move(o), k not in SKIP and n_ != 'manikin'))
 gnd = Mesh(A([[-9, 0, -9], [9, 0, -9], [9, 0, 9], [-9, 0, 9]]), np.tile([0, 1., 0], (4, 1)), A([[0, 2, 1], [0, 3, 2]]))
 print('ao', flush=True)
 occ = [x for x in items]
@@ -948,6 +981,7 @@ def M_(n_, col, metal, rough, em=None, **k):
     if em:
         d['emissiveFactor'] = srgb(em)
     G_.material(n_, **d)
+M_('Cord', '1c1512', 0, .5)
 M_('Cage', 'a39a90', 1., .27)
 M_('Paint', 'c3c8ce', .92, .24); M_('Inner', '2a2d31', .4, .6); M_('Dark', '121417', .35, .42); M_('Carbon', '17191c', .3, .35)
 M_('Gloss', '08090a', .2, .12); M_('Chrome', 'e4e6e8', 1., .09); M_('Metal', '9aa0a7', 1., .34); M_('Blade', 'b4b9bf', 1., .26)
@@ -961,7 +995,7 @@ M_('Manikin', 'b9c4cf', 0, .55)
 q = 1 / 8192.
 root = G_.node(name='AERION_GT')
 def SCL(n_, suf):
-    if n_ in ('ductF', 'ductR') and suf[1] == 'R':
+    if (n_ in ('ductF', 'ductR') and suf[1] == 'R') or (n_ in ('pane', 'pinA', 'pinB') and suf == 'R'):
         return dict(scale=[-1, 1, 1])
     if n_ in ('leg', 'flapA', 'flapB'):
         sx, sz = 1 if suf[1] == 'L' else -1, 1 if suf[0] == 'F' else -1
