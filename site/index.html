@@ -65,7 +65,7 @@
 <p class="note">Рельеф долины, 3 449 домов, трассы и подъёмники стоят по реальным картографическим данным. Маршруты с гидом, ручной полёт, час суток и погода меняются на лету.</p></section>
 
 <section id="assembly" class="split plain"><div class="slot" data-slot="asm"><div id="tags"></div></div>
-<div class="side"><h2>Машина в сборе</h2><p>AERION GT состоит из 15 крупных узлов. Потяните ползунок, и кузов раскроется слоями: остекление, панели, салон, каркас, батарея и днище.</p>
+<div class="side"><h2>Машина в сборе</h2><p>AERION GT состоит из 18 крупных узлов. Потяните ползунок, и кузов раскроется слоями: остекление, каркас безопасности, панели, салон, рама, батарея, днище и ножки.</p>
 <label class="range">Разборка <output id="exOut">0 %</output><input type="range" id="ex" min="0" max="100" value="0"></label>
 <div class="row"><button class="pill dark" id="exGo">Разобрать</button><button class="pill line" id="tagGo" aria-pressed="true">Подписи</button></div>
 <ul class="nodes" id="nodes"></ul></div></section>
@@ -74,7 +74,7 @@
 <div class="side"><h2>Системы GT</h2><div id="tech"></div></div></section>
 
 <section id="rescue" class="night"><div class="split in"><div class="slot rnd" data-slot="rescue"><div class="row bl"><span class="pill glass" id="resState">Два купола</span><button class="pill light" id="resGo"><svg class="i"><use href="#play"/></svg>Сценарий спасения</button></div></div>
-<div class="side"><h2>Безопасность</h2><p>Пилот или пассажир сможет запросить аварийную посадку одной кнопкой. Если управляемый полёт ещё возможен, система предложит подходящую площадку.</p><div id="safe"></div><small>Концепт не проходил испытаний и сертификации. Спуск показан условно, физика куполов не моделируется.</small></div></div>
+<div class="side"><h2>Безопасность</h2><p>Пилот или пассажир сможет запросить аварийную посадку одной кнопкой. Если управляемый полёт ещё возможен, система предложит подходящую площадку.</p><div id="safe"></div><small>Концепт не проходил испытаний и сертификации. Падение и торможение куполами посчитаны простой моделью сопротивления, раскачка показана условно.</small></div></div>
 <div id="engineering" class="calc"><div><h3>Масса при взлёте</h3><p>Полная масса GT пока неизвестна. Выберите значение, чтобы сравнить его с пределами парашютных систем и оценить силовую установку.</p><label class="range">Пример расчёта <output id="grossO"></output><input id="gross" type="range" min="1000" max="2400" step="50" value="1500"></label><small>Совместимость с GT не подтверждена, нужны данные о конструкции и испытания.</small></div>
 <div id="limits"></div></div>
 <div id="propulsion" class="calc"><div><h3>Что поместится в GT</h3><label>Четыре электропривода<select id="drive"><option>H3X HPDM-500, 450 кВт каждый</option><option>H3X HPDM-180D, 180 кВт каждый</option></select></label><label>Батарея Newattek<select id="packC"><option>RtG1000-P, 216 Вт·ч/кг, 12C</option><option>RtG1000-E, 268 Вт·ч/кг, 5C</option></select></label><label class="range">Ёмкость <output id="kwhO"></output><input type="range" id="kwh" min="60" max="200" value="100" step="5"></label><small>Ёмкость задана для сравнения. Компоновка и рабочие обороты не согласованы с поставщиками.</small></div>
@@ -87,7 +87,7 @@
 <button class="pill dark wide" id="save">Сохранить конфигурацию</button><button class="pill line wide" id="glb"><svg class="i"><use href="#dl"/></svg>Скачать 3D-модель, GLB</button><small id="saveMsg" role="status"></small></div></section>
 
 <section id="spec" class="paper split in"><div class="side"><h2>Характеристики</h2><p>Проектные ориентиры. Лётные характеристики и системы безопасности не прошли испытания. Серийная продажа пока не открыта.</p><a class="lnk" href="#propulsion">Сравнить двигатели и батареи</a><div class="slot short" data-slot="spec"></div></div>
-<dl><div><dt>Максимальная скорость</dt><dd>320 км/ч</dd></div><div><dt>Дальность полёта</dt><dd>480 км</dd></div><div><dt>Мест с учётом пилота</dt><dd>4</dd></div><div><dt>Длина × ширина × высота</dt><dd>5,85 × 3,82 × 1,47 м</dd></div><div><dt>Взлётная масса</dt><dd>Уточняется</dd></div><div><dt>Электродвигатели</dt><dd>4 кольцевых модуля</dd></div><div><dt>Роторы</dt><dd>8, по два на канал</dd></div><div><dt>Взлёт и посадка</dt><dd>Вертикальные</dd></div></dl></section>
+<dl><div><dt>Максимальная скорость</dt><dd>320 км/ч</dd></div><div><dt>Дальность полёта</dt><dd>480 км</dd></div><div><dt>Мест с учётом пилота</dt><dd>4</dd></div><div><dt>Длина × ширина × высота</dt><dd>5,85 × 3,82 × 1,47 м</dd></div><div><dt>Просвет на ножках</dt><dd>20 см</dd></div><div><dt>Каркас безопасности</dt><dd>Титан, 59 кг по расчёту</dd></div><div><dt>Взлётная масса</dt><dd>Уточняется</dd></div><div><dt>Электродвигатели</dt><dd>4 кольцевых модуля</dd></div><div><dt>Роторы</dt><dd>8, по два на канал</dd></div><div><dt>Взлёт и посадка</dt><dd>Вертикальные</dd></div></dl></section>
 
 <section id="alpine"><div class="slot" data-slot="alpine"></div><button class="pill glass wxp" data-wx></button><div class="over"><h2>Зимние Альпы</h2><p>Влетайте в долину Кампильо. От Hotel Bonapace отправимся на синие трассы, остановимся на обед в горах и вернёмся в посёлок к ужину.</p><div class="grid4"><button class="pill light" data-fly="first">Первый день</button><button class="pill light" data-fly="pilot">Взять управление</button><button class="pill ghost" data-fly="lakes">Два озера</button><button class="pill ghost" data-fly="night">Вечерний полёт</button></div></div></section>
 </main>
@@ -99,7 +99,7 @@
 <div id="marks"></div><div id="flash"></div>
 <div class="hud" aria-live="off"><div><b id="hS">0</b><small>км/ч</small></div><div><b id="hA">0</b><small>м над рельефом</small></div><div><b id="hH">0°</b><small>курс</small></div></div>
 <button id="mini" aria-label="Карта курорта"><canvas width="220" height="220"></canvas></button>
-<div id="cap"><div class="capt"><button data-f="prev" aria-label="Предыдущая глава"><svg class="i"><use href="#prev"/></svg></button><select id="chap" aria-label="Глава"></select><button data-f="next" aria-label="Следующая глава"><svg class="i"><use href="#next"/></svg></button><button id="vo" aria-label="Голос гида" aria-pressed="true"><svg class="i"><use href="#mic"/></svg></button></div><p id="subs"></p><i><b id="prog"></b></i></div>
+<div id="cap"><div class="capt"><button data-f="prev" aria-label="Предыдущая глава"><svg class="i"><use href="#prev"/></svg></button><select id="chap" aria-label="Глава"></select><button data-f="next" aria-label="Следующая глава"><svg class="i"><use href="#next"/></svg></button><button id="vo" aria-label="Голос гида" aria-pressed="true"><svg class="i"><use href="#mic"/></svg></button></div><p id="nextv"></p><p id="subs"></p><i><b id="prog"></b></i></div>
 <div id="ctl"><div id="joy"><i></i></div><div class="btns"><button data-k="land">Посадка</button><button data-k="hover">Зависнуть</button><button data-k="boost">Форсаж</button><button data-k="up">Выше</button><button data-k="down">Ниже</button><button data-k="chute">Купола</button></div></div>
 <aside id="panel" hidden></aside>
 <div id="help"></div>

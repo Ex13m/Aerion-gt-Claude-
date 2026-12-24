@@ -16,11 +16,12 @@ export const U = {
   uSun: { value: new T.Vector3(0, .3, 1) }, uSunCol: { value: new T.Color() }, uZen: { value: new T.Color() }, uHor: { value: new T.Color() }, uGlow: { value: new T.Color() }, uBelt: { value: new T.Color() },
   uAmb: { value: new T.Color() }, uFogD: { value: 1e-5 }, uTown: { value: 0 }, uStars: { value: 0 }, uTime: { value: 0 }, uCloud: { value: .35 }, uDisc: { value: 1 }, uMist: { value: 0 }, uMistY: { value: 1500 },
   uGeo: { value: null }, uShade: { value: null }, uFar: { value: null }, uNear: { value: null }, uNoise: { value: null }, uHead: { value: new T.Vector3() }, uHeadDir: { value: new T.Vector3(0, 0, 1) }, uHeadI: { value: 0 }, uSnow: { value: 0 },
+  uSM: { value: null }, uSMm: { value: new T.Matrix4() }, uSMk: { value: 0 }, uSil: { value: null }, uCar: { value: new T.Vector4(0, -1e5, 0, 0) },
 };
 const COMMON = /* glsl */`
 precision highp float;
 uniform vec3 uSun,uSunCol,uZen,uHor,uGlow,uBelt,uAmb,uHead,uHeadDir;uniform float uFogD,uTown,uStars,uTime,uCloud,uDisc,uHeadI,uSnow;
-uniform sampler2D uGeo,uShade,uFar,uNear,uNoise;
+uniform sampler2D uGeo,uShade,uFar,uNear,uNoise,uSil;uniform highp sampler2DShadow uSM;uniform mat4 uSMm;uniform float uSMk;uniform vec4 uCar;
 vec3 sky(vec3 d){float h=max(d.y,0.);vec2 a=normalize(d.xz+1e-5),b=normalize(uSun.xz+1e-5);float az=.5+.5*dot(a,b);
  vec3 c=mix(uHor,uZen,1.-exp(-h*3.6));c+=uGlow*exp(-h*7.)*(.12+.88*az*az*az);c+=uBelt*exp(-pow((h-.14)/.11,2.))*(1.-az);
  float s=max(dot(d,uSun),0.);c+=uSunCol*(pow(s,18.)*.045+pow(s,220.)*.12);return c;}
@@ -29,6 +30,11 @@ vec3 fogged(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;float 
  vec3 s=sky(normalize(vec3(v.x,max(v.y*.6+.035,.02),v.z)));return mix(c,s,f);}
 float head(vec3 p,vec3 n){vec3 v=p-uHead;float d=length(v);v/=d;float c=dot(v,uHeadDir);return uHeadI*smoothstep(.80,.985,c)*max(dot(-v,n),0.)*900./(200.+d*d)*exp(-d*.004);}
 float shade(vec2 p){return texture2D(uShade,p/24576.+.5).r;}
+// тени елей и домов от солнца рядом с камерой, края размыты
+float occl(vec3 p){if(uSMk<=0.)return 1.;vec3 q=(uSMm*vec4(p,1.)).xyz;vec2 e=abs(q.xy-.5);float f=smoothstep(.5,.40,max(e.x,e.y));if(f<=0.||q.z>=1.)return 1.;vec2 s=1./vec2(textureSize(uSM,0));float a=0.;
+ a+=texture(uSM,vec3(q.xy+s*vec2(-.9,-.4),q.z));a+=texture(uSM,vec3(q.xy+s*vec2(.4,-.9),q.z));a+=texture(uSM,vec3(q.xy+s*vec2(.9,.4),q.z));a+=texture(uSM,vec3(q.xy+s*vec2(-.4,.9),q.z));return mix(1.,a*.25,f*uSMk);}
+// тень самой машины: силуэт, спроецированный вдоль луча, с полутенью по дальности
+float carSh(vec3 p){float t=(uCar.y-p.y)/max(uSun.y,.02);if(t<-1.||t>900.)return 1.;vec2 q=p.xz+uSun.xz*t-uCar.xz;float c=cos(uCar.w),s=sin(uCar.w);q=vec2(q.x*c-q.y*s,q.x*s+q.y*c)/vec2(6.4,8.4);float w=clamp(t*.0011,0.,.35);q/=1.+w;if(max(abs(q.x),abs(q.y))>.5)return 1.;return 1.-textureLod(uSil,q+.5,log2(1.+w*90.)).r*.92/(1.+w*2.);}
 `;
 export const GLSL = COMMON;
 const mat = (vs, fs, o = {}) => new T.ShaderMaterial({ uniforms: { ...U, ...(o.uniforms || {}) }, vertexShader: vs, fragmentShader: COMMON + fs, ...Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'uniforms')) });
@@ -62,7 +68,7 @@ export class World {
     this.val = val; step?.('Рельеф');
     this.noise(); this.crags(); this.masks(); this.geo(); step?.('Снег и лес'); await 0;
     this.terrain(); this.dome(); this.mistLayers(); step?.('Склоны');
-    this.houses(); this.lifts(); this.lamps(); this.trees(); this.flakes(); step?.('Кампильо');
+    this.houses(); this.lifts(); this.lamps(); this.trees(); this.flakes(); this.shadowPass(); step?.('Кампильо');
   }
 
   h(x, z) { // высота по той же сетке, что и рельеф
@@ -165,6 +171,7 @@ void main(){vec2 uv=(p.xz+12.)/24576.+.5;vec4 G=texture2D(uGeo,uv);vec3 V=camera
  float rough=1.-smoothstep(.3,.9,piste);
  // мелкий рельеф, которого нет в сетке 24 м
  vec2 dn=(b.xy-.5)*.42*(.25+sl*2.4)*rough+(c.xy-.5)*.20*exp(-D/900.)*(.3+rough);n=normalize(n+vec3(dn.x,0.,dn.y));
+ float nr=exp(-D/170.);if(nr>.02){vec2 wq=vec2(dot(p.xz,vec2(.86,.51)),dot(p.xz,vec2(-.51,.86)));vec4 s1=texture2D(uNoise,wq/vec2(9.,37.)),s2=texture2D(uNoise,p.xz/3.1);vec2 dd=((s1.xy-.5)*.42+(s2.xy-.5)*.20)*nr*(.25+.75*rough);float gr=dot(p.xz,vec2(.8,.6))*5.2;dd+=vec2(.8,.6)*cos(gr)*.055*nr*(1.-rough);n=normalize(n+vec3(dd.x,0.,dd.y));}
  float rk=smoothstep(.235,.40,sl+(a.g-.5)*.16+(b.b-.5)*.20)*rough;
  vec2 wall=vec2(p.x*.7+p.z*.7,p.y);vec4 w1=texture2D(uNoise,wall/vec2(620.,900.)),w2=texture2D(uNoise,wall/vec2(150.,310.)+.4);
  float ledge=texture2D(uNoise,vec2(p.y/330.+a.r*.6+w1.g*.12,(p.x-p.z)/2600.)).g;
@@ -176,11 +183,12 @@ void main(){vec2 uv=(p.xz+12.)/24576.+.5;vec4 G=texture2D(uGeo,uv);vec3 V=camera
  float speck=texture2D(uNoise,p.xz/120.).a,near=smoothstep(380.,1500.,D);float w=smoothstep(.12,.55,wood+(speck-.5)*.8)*mix(.42,1.,near);
  vec3 tree=mix(vec3(.020,.036,.032),vec3(.20,.24,.27),smoothstep(.50,.95,c.b*.5+speck*.6)*.55);col=mix(col,tree,w*.94);
  col=mix(col,mix(vec3(.075,.08,.09),vec3(.42,.45,.5),smoothstep(.45,.7,c.r)),smoothstep(.35,.75,road)*.86);col*=1.-.35*smoothstep(.3,.9,pad);
- float ao=min(G.b,1.05)*(1.-.45*w),sh=shade(p.xz);float nl=max(dot(n,uSun),0.);nl=mix(nl,max(dot(n,uSun)*.6+.4,0.)*.55,(1.-rk)*.28);
+ float ao=min(G.b,1.05)*(1.-.45*w),sh=shade(p.xz)*occl(p+n*.35)*carSh(p);float nl=max(dot(n,uSun),0.);nl=mix(nl,max(dot(n,uSun)*.6+.4,0.)*.55,(1.-rk)*.28);
  vec3 li=uSunCol*nl*sh*mix(1.,.72,w)+uAmb*(.55+.75*n.y)*ao*1.35+uSunCol*.045*(1.-n.y)*sh;
  vec3 o=col*li;
  vec3 hv=normalize(uSun+V);o+=uSunCol*sh*(1.-rk)*(1.-w)*pow(max(dot(n,hv),0.),42.)*.10;
- float spark=step(.985,texture2D(uNoise,p.xz/6.3).b)*exp(-D/70.)*(1.-w);o+=uSunCol*sh*spark*.6;
+ if(nr>.05){vec2 gq=p.xz*9.;vec2 gi=floor(gq);vec3 gh=fract(sin(vec3(dot(gi,vec2(127.1,311.7)),dot(gi,vec2(269.5,183.3)),dot(gi,vec2(419.2,371.9))))*43758.5);vec3 gn=normalize(n+(gh-.5)*1.3);float gl=pow(max(dot(gn,hv),0.),220.)*smoothstep(.45,.1,length(fract(gq)-.5));o+=uSunCol*sh*gl*2.6*(1.-w)*(1.-rk)*exp(-D/38.);}
+ float trk=smoothstep(.965,1.,sin(dot(p.xz,vec2(.55,.83))*2.1+a.r*30.+sin(dot(p.xz,vec2(-.83,.55))*.11)*5.))*(1.-rough)*exp(-D/240.);o*=1.-.13*trk;
  o+=col*vec3(1.,.62,.30)*uTown*(smoothstep(.02,.5,M.b)*.16+smoothstep(.1,.8,road)*.10);
  o+=col*vec3(1.,.97,.9)*head(p,n);
  gl_FragColor=vec4(fogged(o,p),1.);}`);
@@ -218,7 +226,7 @@ void main(){vec3 v=normalize(d);vec3 c=sky(vec3(v.x,max(v.y,.0),v.z));
 uniform float uK,uMist;varying vec3 p;
 void main(){float y=texture2D(uGeo,p.xz/24576.+.5).a*4000.;float t=uTime*2.2;vec2 q=p.xz+vec2(t,t*.4);
  float a=texture2D(uNoise,q/5200.).r,b=texture2D(uNoise,q/1700.+a*.2).g,c=texture2D(uNoise,q/520.-uK*.07).b,f=a*.45+b*.38+c*.17;
- float k=smoothstep(.0,210.,p.y-y)*smoothstep(uK*.052+.30,uK*.052+.50,f+.14)*uMist;float D=length(p-cameraPosition);k*=smoothstep(30.,420.,D)*smoothstep(12500.,9000.,max(abs(p.x),abs(p.z)));
+ float k=smoothstep(.0,210.,p.y-y)*smoothstep(uK*.052+.30,uK*.052+.50,f+.14)*uMist;float D=length(p-cameraPosition);k*=smoothstep(.004,.075,abs(p.y-cameraPosition.y)/D)*smoothstep(30.,420.,D)*smoothstep(12500.,9000.,max(abs(p.x),abs(p.z)));
  vec3 col=(uSunCol*shade(p.xz)*(.16+.26*f)+uAmb*(1.05+.5*uK*.2)+uGlow*.05)*(.74+.42*f);
  gl_FragColor=vec4(fogged(col,p),k*.62);}`, { uniforms: { uK: { value: i } }, transparent: true, depthWrite: false, side: T.DoubleSide });
     for (let i = 0; i < (this.tier ? 5 : 3); i++) { const o = new T.Mesh(g, m(i)); o.frustumCulled = false; o.renderOrder = 10 + i; this.mist.add(o); }
@@ -240,7 +248,7 @@ void main(){float y=texture2D(uGeo,p.xz/24576.+.5).a*4000.;float t=uTime*2.2;vec
     }
     const m = mat(`attribute vec4 info;varying vec3 p,n;varying vec4 k;void main(){p=position;n=normal;k=info;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`, /* glsl */`
 varying vec3 p,n;varying vec4 k;
-void main(){vec3 N=normalize(n);float sh=shade(p.xz);float D=length(p-cameraPosition);vec3 col,em=vec3(0.);
+void main(){vec3 N=normalize(n);float sh=shade(p.xz)*occl(p+uSun*.8+N*.5);float D=length(p-cameraPosition);vec3 col,em=vec3(0.);
  float nl=max(dot(N,uSun),0.);
  if(k.w>1.5){col=mix(vec3(.88,.91,.96),vec3(.16,.12,.10),smoothstep(.2,.0,k.y)*.8);nl=nl*.8+.12;}
  else{float fl=k.y/2.9,r=fract(k.z*57.3);vec3 wood=mix(vec3(.17,.095,.055),vec3(.32,.19,.11),fract(k.z*13.7))*(.78+.35*texture2D(uNoise,vec2(k.x*.02,k.y*.9)).g),pl=mix(vec3(.66,.62,.55),vec3(.55,.47,.38),r);
@@ -306,12 +314,52 @@ void main(){vec3 N=normalize(n);float sh=shade(p.xz);float D=length(p-cameraPosi
     const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 20; this.scene.add(o);
   }
 
-  trees() { // ели вокруг камеры: три яруса вблизи, один дальше
-    const tier = (n, seg, hi) => { const P = [], K = []; const cone = (r, y0, y1, k) => { for (let i = 0; i < seg; i++) { const a = i / seg * 6.2832, b = (i + 1) / seg * 6.2832, m = (a + b) / 2; P.push(0, y1, 0, Math.cos(b) * r, y0, Math.sin(b) * r, Math.cos(a) * r, y0, Math.sin(a) * r); const q = [Math.cos(m), .42, Math.sin(m)]; K.push(...q, 1, ...q, 0, ...q, 0); } }; if (hi) { cone(.23, .06, .46, 0); cone(.185, .27, .68, 0); cone(.135, .48, .86, 0); cone(.08, .69, 1, 0); } else { cone(.21, .05, .62, 0); cone(.13, .42, 1, 0); } const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('nk', new T.Float32BufferAttribute(K, 4)); g.setAttribute('at', new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage)); g.instanceCount = 0; return g; };
-    const vs = `attribute vec4 nk,at;varying vec3 p,n;varying float k,v;uniform float uTime;void main(){float s=at.w;v=fract(at.x*.37+at.z*.73);float a=v*6.28;mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));vec3 q=position;q.xz=R*q.xz*(1.+.35*(v-.5));q*=s;q.x+=sin(uTime*1.1+at.x)*.012*q.y*position.y;p=q+at.xyz;n=normalize(vec3(R*nk.xz,nk.y).xzy);k=nk.w;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
-    const m = mat(vs, `varying vec3 p,n;varying float k,v;void main(){vec3 N=normalize(n);float sn=smoothstep(.18,.62,k+(texture2D(uNoise,p.xz*.31+p.y*.17).r-.5)*.9)*(.35+.5*v);vec3 col=mix(vec3(.018,.040,.032)*(1.+v),vec3(.70,.76,.84),sn*.75);vec3 o=col*(uSunCol*(max(dot(N,uSun),0.)*.8+.08)*shade(p.xz)+uAmb*(.55+.8*N.y)*(.45+.8*k)*1.3+head(p,N)*1.2);gl_FragColor=vec4(fogged(o,p),1.);}`);
-    const cap = this.tier ? [2600, 26000] : [900, 7500]; this.tr = cap.map((n, i) => { const g = tier(n, i ? 5 : 9, !i), o = new T.Mesh(g, m); o.frustumCulled = false; this.scene.add(o); return { g, n }; });
+  branch() { // еловая лапа: стебель, веточки, хвоя, снег сверху. R яркость, G снег, A форма
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), R = rng(41); g.clearRect(0, 0, S, S); g.lineCap = 'round';
+    const L = (x0, y0, x1, y1, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }, twig = (x, y, a, l, d) => { const n = Math.ceil(l / 3.2); for (let i = 0; i < n; i++) { const u = i / n, px = x + Math.cos(a) * l * u, py = y + Math.sin(a) * l * u, k = (13 - 6 * u) * (d ? .8 : 1.1); for (const s of [-1, 1]) { const b = a + s * (.75 + R() * .35), e = 120 + R() * 120 | 0; L(px, py, px + Math.cos(b) * k, py + Math.sin(b) * k, 2.5, `rgba(${e},0,0,1)`); } } L(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, d ? 2 : 4, 'rgba(70,0,0,1)'); };
+    for (let i = 0; i < 13; i++) { const u = i / 13, x = 10 + u * 218, l = (96 - 66 * u) * (.85 + R() * .3); for (const s of [-1, 1]) twig(x, 128, s * (1.05 - .35 * u), l, 1); } twig(4, 128, 0, 240, 0);
+    const im = g.getImageData(0, 0, S, S), d = im.data; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = (y * S + x) * 4, n = this.nAt(x * 3, y * 3, 256, 1), q = 1 - Math.abs(y / S - .5) * 1.5; d[k + 1] = 255 * ss(.36, .62, n * .75 + q * .22) * (d[k + 3] > 40 ? 1 : 0); d[k + 2] = 0; } g.putImageData(im, 0, 0);
+    const t = new T.CanvasTexture(c); t.premultiplyAlpha = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
+  }
+  trees() { // ели вокруг камеры: вблизи с настоящими лапами, дальше конусами
+    const geo = (P, K, Uv, n) => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('nk', new T.Float32BufferAttribute(K, 4)); if (Uv) g.setAttribute('uv', new T.Float32BufferAttribute(Uv, 2)); g.setAttribute('at', new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage)); g.instanceCount = 0; return g; };
+    const cone = (P, K, seg, r, y0, y1, k, U_) => { for (let i = 0; i < seg; i++) { const a = i / seg * 6.2832, b = (i + 1) / seg * 6.2832, m = (a + b) / 2, z = 1 + .16 * Math.sin(i * 2.4 + y0 * 9), z1 = 1 + .16 * Math.sin((i + 1) % seg * 2.4 + y0 * 9); P.push(0, y1, 0, Math.cos(b) * r * z1, y0, Math.sin(b) * r * z1, Math.cos(a) * r * z, y0, Math.sin(a) * r * z); const q = [Math.cos(m), .42, Math.sin(m)]; K.push(...q, 1, ...q, 0, ...q, 0); U_?.push(-1, 0, -1, 0, -1, 0); } };
+    const far = n => { const P = [], K = []; cone(P, K, 6, .20, .05, .55, 0); cone(P, K, 6, .15, .30, .80, 0); cone(P, K, 5, .09, .58, 1, 0); return geo(P, K, null, n); };
+    const near = n => { // мутовки лап по спирали
+      const P = [], K = [], Q = [], R = rng(3); cone(P, K, 6, .085, .03, .93, 0, Q); cone(P, K, 5, .016, -.02, .2, 0, Q); const M = this.tier ? 11 : 8; for (let j = 0; j < M; j++) { const y = .10 + .80 * (j / (M - 1)) ** .92, r = (.225 * (1 - y) ** .80 + .022), n = Math.max(4, Math.round((this.tier ? 8 : 6) - j * .32)); for (let i = 0; i < n; i++) { const a = j * 2.4 + i / n * 6.2832 + R() * .35, l = r * (.86 + R() * .3), w = l * .52, dr = .10 + (1 - y) * .16 + R() * .05, c = Math.cos(a), s = Math.sin(a), y0 = y + .018, y1 = y0 - l * (.35 + dr * 2.0), up = [c * .45, .9, s * .45], v = [[-s * -w * .55, y0, c * -w * .55, 0, 0], [-s * w * .55, y0, c * w * .55, 0, 1], [c * l - s * w, y1, s * l + c * w, 1, 1], [c * l + s * w, y1, s * l - c * w, 1, 0]]; for (const k of [0, 1, 2, 0, 2, 3]) { const q = v[k]; P.push(q[0], q[1], q[2]); K.push(...up, .25 + q[3] * .75); Q.push(q[3], q[4]); } } } return geo(P, K, Q, n); };
+    const vs = A => `attribute vec4 nk,at;${A ? 'varying vec2 u;' : ''}varying vec3 p,n;varying float k,v;uniform float uTime;void main(){float s=at.w;v=fract(at.x*.37+at.z*.73);float a=v*6.28;mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));vec3 q=position;q.xz=R*q.xz*(1.+.35*(v-.5));q*=s;q.x+=sin(uTime*1.1+at.x)*.012*q.y*position.y;p=q+at.xyz;n=normalize(vec3(R*nk.xz,nk.y).xzy);k=nk.w;${A ? 'u=uv;q.y+=sin(uTime*1.7+at.z+nk.x*9.)*.03*k;' : ''}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+    const light = 'vec3 o=col*(uSunCol*(max(dot(N,uSun),0.)*.72+.10+.22*pow(max(dot(normalize(p-cameraPosition),uSun),0.),6.))*shade(p.xz)*occl(p+uSun*2.2)+uAmb*(.55+.8*N.y)*(.45+.8*k)*1.3+head(p,N)*1.2);gl_FragColor=vec4(fogged(o,p),1.);';
+    const m = mat(vs(0), `varying vec3 p,n;varying float k,v;void main(){vec3 N=normalize(n);float sn=smoothstep(.18,.62,k+(texture2D(uNoise,p.xz*.31+p.y*.17).r-.5)*.9)*(.35+.5*v);vec3 col=mix(vec3(.018,.040,.032)*(1.+v),vec3(.70,.76,.84),sn*.75);${light}}`);
+    const mn = mat(vs(1), `varying vec3 p,n;varying vec2 u;varying float k,v;uniform sampler2D uBr;void main(){vec3 N=normalize(n);vec3 col;if(u.x<0.){col=vec3(.010,.018,.014);}else{vec4 t=texture2D(uBr,u);float a=(t.a-.42)/max(fwidth(t.a),.02)+.5;if(a<.02)discard;float lod=length(fwidth(u));float sn=smoothstep(.25,.75,t.g)*(.35+.65*v)*(.55+.45*k)*(gl_FrontFacing?1.:.35);col=mix(vec3(.030,.062,.044)*(.55+1.5*t.r)*(1.+.5*v),vec3(.74,.80,.88),clamp(sn+lod*2.*v,0.,.9));if(!gl_FrontFacing)N.y*=.3;vec3 o=col*(uSunCol*(max(dot(N,uSun),0.)*.66+.10+.30*pow(max(dot(normalize(p-cameraPosition),uSun),0.),5.))*shade(p.xz)*occl(p+uSun*1.6)+uAmb*(.55+.8*N.y)*(.35+.8*k)*1.25+head(p,N)*1.2);gl_FragColor=vec4(fogged(o,p),clamp(a,0.,1.));return;}${light}}`, { uniforms: { uBr: { value: this.branch() } }, side: T.DoubleSide }); mn.alphaToCoverage = true;
+    const cap = this.tier ? [2400, 26000] : [620, 7500]; this.tr = cap.map((n, i) => { const g = i ? far(n) : near(n), o = new T.Mesh(g, i ? m : mn); o.frustumCulled = false; this.scene.add(o); return { g, n, o }; });
     this.cells = new Map(); this.treeAt = [1e9, 1e9];
+  }
+  shadowPass() { // карта теней от солнца: ели и дома, обновляется по мере движения
+    const S = this.tier ? 2048 : 1024, rt = this.smRT = new T.WebGLRenderTarget(S, S, { depthTexture: new T.DepthTexture(S, S, T.UnsignedIntType) }), d = rt.depthTexture; d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; this.r.initRenderTarget(rt); U.uSM.value = d; this.smS = S;
+    const sc = this.smScene = new T.Scene(), fs = 'void main(){gl_FragColor=vec4(1.);}', tm = new T.ShaderMaterial({ vertexShader: 'attribute vec4 at;void main(){float s=at.w,v=fract(at.x*.37+at.z*.73),a=v*6.28;mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));vec3 q=position;q.xz=R*q.xz*(1.+.35*(v-.5))*.92;gl_Position=projectionMatrix*viewMatrix*vec4(q*s+at.xyz,1.);}', fragmentShader: fs, side: T.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 }), hm = new T.ShaderMaterial({ vertexShader: 'void main(){gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: fs, side: T.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 });
+    const src = this.tr[1].g; this.smT = this.tr.map(t => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', src.attributes.position); g.setAttribute('at', t.g.attributes.at); g.instanceCount = 0; const o = new T.Mesh(g, tm); o.frustumCulled = false; sc.add(o); return g; });
+    for (const o of this.town.children) { const q = new T.Mesh(o.geometry, hm); q.matrixAutoUpdate = false; sc.add(q); } this.smC = new T.OrthographicCamera(-1, 1, 1, -1, 1, 6000); this.smAt = null;
+  }
+  shadows(cam) {
+    const L = this.L; if (!L) return; const H = this.tier ? 430 : 260, p = cam.position, f = new T.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).setY(0).normalize(), c = new T.Vector3(p.x + f.x * H * .5, 0, p.z + f.z * H * .5); c.y = this.h(c.x, c.z); const k = L.key; if (this.smAt && this.smK === k && this.smN === this.treeAt[0] + this.treeAt[1] && this.smAt.distanceTo(c) < H * .12) return; this.smAt = c.clone(); this.smK = k; this.smN = this.treeAt[0] + this.treeAt[1];
+    const C = this.smC, sun = L.sun, up = Math.abs(sun.y) > .95 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0); C.left = -H; C.right = H; C.top = H * .9; C.bottom = -H * .9; C.position.copy(c).addScaledVector(sun, 3000); C.up.copy(up); C.lookAt(c); C.updateMatrixWorld(); C.updateProjectionMatrix();
+    // привязка к сетке текселей, чтобы край тени не дрожал
+    const t = 2 * H / this.smS, q = C.position.clone().applyMatrix4(new T.Matrix4().extractRotation(C.matrixWorldInverse)), dx = q.x - Math.round(q.x / t) * t, dy = q.y - Math.round(q.y / (t * .9)) * t * .9; C.position.addScaledVector(new T.Vector3().setFromMatrixColumn(C.matrixWorld, 0), -dx).addScaledVector(new T.Vector3().setFromMatrixColumn(C.matrixWorld, 1), -dy); C.updateMatrixWorld();
+    this.smT[0].instanceCount = this.tr[0].g.instanceCount; this.smT[1].instanceCount = Math.min(this.tr[1].g.instanceCount, this.tier ? 9000 : 2600);
+    const r = this.r, a = r.getRenderTarget(); r.setRenderTarget(this.smRT); r.clear(true, true, false); r.render(this.smScene, C); r.setRenderTarget(a);
+    U.uSMm.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(C.projectionMatrix).multiply(C.matrixWorldInverse); U.uSMk.value = 1;
+  }
+  // отражения настоящей долины: шесть граней вокруг точки, затем размытие под шероховатость
+  probe(pos, L, S = 128) {
+    this.pm2 ??= new T.PMREMGenerator(this.r); const rt = this.cube?.width === S ? this.cube : (this.cube?.dispose(), this.cube = new T.WebGLCubeRenderTarget(S, { type: T.HalfFloatType, generateMipmaps: false, minFilter: T.LinearFilter })), cc = this.cubeCam ??= new T.CubeCamera(3, 42000, rt); cc.renderTarget = rt; cc.position.copy(pos); const v = [this.tr[0].o, this.tr[1].o, this.fl].map(o => [o, o.visible]); v.forEach(q => q[0].visible = false); const r = this.r, a = r.getRenderTarget(), ac = r.autoClear, z = this.soft(L); r.autoClear = true; cc.update(r, this.scene); r.autoClear = ac; U.uZen.value.copy(z); v.forEach(q => q[0].visible = q[1]); const t = this.pm2.fromCubemap(rt.texture); r.setRenderTarget(a); return t;
+  }
+  soft() { const z = U.uZen.value.clone(); U.uZen.value.lerp(U.uHor.value, .42); return z; } // зенит в отражении светлее, иначе серебро выглядит синим
+  // во время полёта: по одной грани за кадр, без заметной нагрузки
+  probeStep(pos, L) {
+    const S = 96; this.pm2 ??= new T.PMREMGenerator(this.r); if (!this.lv) { this.lv = { rt: new T.WebGLCubeRenderTarget(S, { type: T.HalfFloatType, generateMipmaps: false, minFilter: T.LinearFilter }), i: 0, out: null, key: '' }; this.lc = new T.CubeCamera(3, 42000, this.lv.rt); }
+    const Q = this.lv, r = this.r, a = r.getRenderTarget(); if (!Q.out || Q.key !== L.key) { Q.key = L.key; Q.out?.dispose(); this.lc.position.copy(pos); const old = this.cube; this.cube = Q.rt; Q.out = this.probe(pos, L, S); this.cube = old; Q.i = 0; return Q.out.texture; }
+    if (Q.i === 0) { this.lc.position.copy(pos); this.lc.updateMatrixWorld(); } if (this.lc.coordinateSystem !== r.coordinateSystem) { this.lc.coordinateSystem = r.coordinateSystem; this.lc.updateCoordinateSystem(); }
+    if (Q.i < 6) { const v = [this.tr[0].o, this.tr[1].o, this.fl].map(o => [o, o.visible]); v.forEach(q => q[0].visible = false); const cam = this.lc.children[Q.i], z = this.soft(L); r.setRenderTarget(Q.rt, Q.i); r.clear(); r.render(this.scene, cam); U.uZen.value.copy(z); v.forEach(q => q[0].visible = q[1]); r.setRenderTarget(a); } else if (Q.i === 6) { this.pm2.fromCubemap(Q.rt.texture, Q.out); r.setRenderTarget(a); } Q.i = (Q.i + 1) % 12; return Q.out.texture;
   }
   cell(i, j) { const k = i * 4096 + j; let c = this.cells.get(k); if (c) return c; const R = rng(k * 7919 + 13), W = 128; c = []; for (let n = 0; n < 150; n++) { const x = (i + R()) * W, z = (j + R()) * W, q = R(), s = R(); if (Math.abs(x) > HALF - 50 || Math.abs(z) > HALF - 50 || q > this.forest(x, z) * .98) continue; if (this.near(x, z)) continue; c.push(x, this.h(x, z) - .5, z, 11 + s * s * 17); } if (this.cells.size > 1600) this.cells.clear(); this.cells.set(k, c); return c; }
   near(x, z) { const S = this.nearS, u = (x + 1000) / 5200 + .5, v = (z - 2100) / 5200 + .5; if (u < 0 || v < 0 || u >= 1 || v >= 1) return false; const a = ((v * S | 0) * S + (u * S | 0)) * 4; return this.nearD[a] > 60 || this.nearD[a + 1] > 40 || this.nearD[a + 2] > 40; }
@@ -353,6 +401,6 @@ void main(){vec3 N=normalize(n);float sh=shade(p.xz);float D=length(p-cameraPosi
 
   update(cam, t, dt) {
     U.uTime.value = t; const p = cam.position; for (const c of this.chunks) { const [x, z] = c.userData.c, d = Math.max(Math.abs(p.x - x), Math.abs(p.z - z)), k = this.tier ? 1 : .6; c.geometry.index = this.lod[d < 2600 * k ? 0 : d < 5600 * k ? 1 : d < 10500 * k ? 2 : 3]; }
-    this.plant(p); this.moveCabs(t);
+    this.plant(p); this.moveCabs(t); this.shadows(cam);
   }
 }

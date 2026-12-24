@@ -1,0 +1,11 @@
+// кадры сценария спасения: node seq.mjs d|m t1 t2 ...
+import {chromium} from 'playwright-core';import http from 'http';import fs from 'fs';import path from 'path';
+const root='/home/claude/ours/site',mt={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.mp3':'audio/mpeg','.woff':'font/woff'};
+const srv=http.createServer((q,s)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u=='/')u='/index.html';fs.readFile(path.join(root,u),(e,b)=>{if(e){s.writeHead(404);s.end();return}s.writeHead(200,{'content-type':mt[path.extname(u)]||'application/octet-stream'});s.end(b)})}).listen(8127);
+const mob=process.argv[2]=='m',b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required']});
+const p=await (await b.newContext({viewport:mob?{width:390,height:800}:{width:1000,height:620}})).newPage();p.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').split('\n')[1]));p.on('console',m=>{const x=m.text();if(!/GL_CLOSE|404|open-meteo|ERR_/.test(x))console.log('>',x.slice(0,500))});
+await p.goto(`http://localhost:8127/?dev&dpr=1&tier=${mob?0:1}`);await p.waitForFunction(()=>document.documentElement.dataset.ready,null,{timeout:120000});
+await p.addStyleTag({content:'header,main .side,main .calc,main>section:not(#rescue){display:none!important}#rescue .split.in{display:block!important;padding:0!important;margin:0!important}#rescue .slot{position:fixed!important;inset:0!important;height:100vh!important}'});
+await p.waitForTimeout(3000);
+for(const a of process.argv.slice(3)){const t=+a;await p.evaluate(t=>new Promise(r=>{const D=dev;D.res.on=1;D.manual=1;let k=t-.9;const go=()=>{D.res.t=Math.max(.01,k);D.R.rescue([0,0,1000,620],.02);k+=.02;if(k<t)go2()};const go2=()=>{while(k<t){D.res.t=Math.max(.01,k);D.R.rescue([0,0,1000,620],.02);k+=.02}r()};go()}),t);await p.evaluate(t=>{const q=dev.R.rescue;dev.R.rescue=function(r,dt){dev.res.t=t;return q.call(this,r,.0001)};dev.un=()=>dev.R.rescue=q},t);await p.waitForTimeout(2600);await p.screenshot({path:`/home/claude/s_${a}.jpg`,type:'jpeg',quality:82,timeout:90000});await p.evaluate(()=>dev.un())}
+await b.close();srv.close();

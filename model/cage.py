@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from kit import *
 
-TA, SA, SB = .15, 2.55, 1.96                               # завал стекла и показатели сечения
+TA, SA, SB = .135, 2.75, 2.0                               # завал стекла и показатели сечения
 
 
 class Canopy:
@@ -115,10 +115,10 @@ class Canopy:
 
 # ---------- линии реза дверей ----------
 sp = lambda x, k=.05: .5 * (x + np.sqrt(x * x + k * k))
-zfront = lambda y: 1.115 - .90 * sp(y - .77) - .10 * (y - .77)
+zfront = lambda y: 1.120 - 1.24 * sp(y - .77) - .08 * (y - .77)
 zrear = lambda y: -1.335 + .31 * sp(y - .80) + .06 * (y - .80)
 zmain = lambda y: -.315 + .14 * (y - .75)
-hinge = lambda z: .082 + .235 * step(.02, .60, z) + .075 * step(-.55, -1.12, z)
+hinge = lambda z: .082 + .235 * step(-.34, .24, z) + .075 * step(-.55, -1.12, z)
 
 
 def door(V, sgn, gap=0.):
@@ -174,9 +174,9 @@ def ribs(C):
     x = np.maximum(hinge(z) - .034, .046)
     R.append(Rib(inset(C, C.roof(z, x), .013), [.026, .025, .026, .026, .026, .024, .023], 'spine', (.55, .55)))
     # передняя ветвь: треугольная форточка вместо одной толстой стойки
-    a = f(fr, 1.13)
+    a = f(fr, 1.02)
     zz = np.linspace(a[2], 1.60, 9)
-    v = np.interp(zz, [a[2], 1.20, 1.42, 1.60], [(a[1] - C.y0(a[2])) / C.h(a[2]), .52, .26, .05])
+    v = np.interp(zz, [a[2], 1.05, 1.32, 1.60], [(a[1] - C.y0(a[2])) / C.h(a[2]), .36, .17, .05])
     R.append(Rib(np.vstack([inset(C, C.side(zz, v), .012), [[.545, .60, 1.66]]]), [.024, .0185, .0175, .019, .024], 'visor', (.7, .4), True, (True, False)))
     # задние подкосы под обтекателем
     zz = np.linspace(rr[-1][2] - .01, -1.72, 9)
@@ -204,11 +204,12 @@ def door_ribs(C):
     z = np.linspace(fr[0][2], rr[0][2], 40)
     R.append(Rib(inset(C, C.side(z, np.full(40, .035)), .010), .0135, 'db', link=(False, False), k=.03))
     # продольный брус отделяет боковое окно от стекла крыши
-    a, b = fr[np.argmin(np.abs(fr[:, 1] - 1.215))], rr[np.argmin(np.abs(rr[:, 1] - 1.215))]
-    z = np.linspace(a[2], b[2], 26)
+    a, b = fr[np.argmin(np.abs(fr[:, 1] - 1.235))], rr[np.argmin(np.abs(rr[:, 1] - 1.225))]
+    a, b = a + [0, 0, .052], b - [0, 0, .052]              # концы уходят в дуги, как защёлки
+    z = np.linspace(a[2], b[2], 28)
     va, vb = [(q[1] - C.y0(q[2])) / C.h(q[2]) for q in (a, b)]
-    v = np.interp(z, [b[2], -.75, -.2, .3, a[2]], [vb, .735, .755, .765, va])
-    R.append(Rib(inset(C, C.side(z, v), .012), [.019, .0165, .0165, .0165, .019], 'cant', (.75, .75), k=.06))
+    v = np.interp(z, [b[2], -.75, -.2, .15, a[2]], [vb, .755, .775, .785, va])
+    R.append(Rib(inset(C, C.side(z, v), .012), [.010, .0165, .0175, .0165, .0165, .0165, .0175, .0165, .010], 'cant', (0, 0), k=.06))
     return R
 
 

@@ -1,13 +1,13 @@
 // Собирает data/ из модели и исходных данных долины (репозиторий aerion-gt-2045).
 import fs from 'fs';import zlib from 'zlib';import path from 'path';import {pathToFileURL} from 'url';
-const src=process.argv[2]||'/home/claude/aerion-gt-2045/dist',out='site/data',M=src+'/media/';
+const src=process.argv[2]||'../aerion-gt-2045/dist',out='site/data',M=src+'/media/';
 const js=(f,o)=>{fs.writeFileSync(`${out}/${f}`,JSON.stringify(o));console.log(f,(fs.statSync(`${out}/${f}`).size/1024|0)+' KB')};
 const z=b=>zlib.deflateSync(b,{level:9}).toString('base64');
 // модель
 js('gt.json',{z:z(fs.readFileSync('model/pack.glb'))});fs.copyFileSync('model/aerion-gt.glb','site/aerion-gt.glb');
 js('gt-lite.json',{z:z(fs.readFileSync('model/lite.glb'))});
 js('glb.json',{z:z(fs.readFileSync('model/aerion-gt.glb'))});
-js('fit.json',JSON.parse(fs.readFileSync('model/fit.json')).fit);
+const fj=JSON.parse(fs.readFileSync('model/fit.json'));js('fit.json',{...fj.fit,cage:fj.cage,size:fj.size});
 // рельеф: разности по двум осям, зигзаг, байты по плоскостям
 const N=1025,d=new Uint16Array(fs.readFileSync(M+'campiglio.bin').buffer.slice(0)),h=new Uint16Array(fs.readFileSync(M+'campiglio.bin').buffer.slice(0,0));
 const raw=fs.readFileSync(M+'campiglio.bin'),H=new Uint16Array(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length)),b=Buffer.alloc(N*N*2);
