@@ -1,5 +1,5 @@
 """AERION GT, собственная модель. Нос смотрит в +Z, левый борт +X, высота Y. Метры."""
-import sys, json
+import os, sys, json
 from kit import *
 from scipy.interpolate import interp1d
 from skimage.measure import find_contours
@@ -1011,7 +1011,7 @@ for n_, d in merged.items():
     for o, suf in shared.get(n_, [(tuple(p0), '')]):
         nd = G_.node(root, name=n_ + ('_' + suf if suf else ''), translation=[float(v) for v in o], **SCL(n_, suf))
         G_.node(nd, name=n_ + '_geo', mesh=mi, scale=[q] * 3)
-out = '/home/claude/ours/model/aerion-gt.glb'
+HERE = os.path.dirname(os.path.abspath(__file__)); out = os.path.join(HERE, 'aerion-gt.glb')
 G_.save(out)
 V = np.vstack([m.V for m, _ in items if True])
 print('габариты', V.min(0), V.max(0))
@@ -1047,4 +1047,4 @@ for hgt in (165, 180, 190):
         row[r_] = dict(head=round(float(up) * 1000), knee=round(float(kd) * 1000))
     res[hgt] = row
 print(json.dumps(res))
-json.dump(dict(fit=res, cage=cage_info, size=(V.max(0) - V.min(0)).round(3).tolist(), tris=tot), open('/home/claude/ours/model/fit.json', 'w'))
+json.dump(dict(fit=res, cage=cage_info, size=(V.max(0) - V.min(0)).round(3).tolist(), tris=tot), open(os.path.join(HERE, 'fit.json'), 'w'))

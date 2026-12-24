@@ -1,7 +1,7 @@
 import {chromium} from 'playwright-core';import http from 'http';import fs from 'fs';import path from 'path';
-const root='/home/claude/ours/site',mt={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.mp3':'audio/mpeg','.woff':'font/woff'};
+const root=new URL('../../site',import.meta.url).pathname,mt={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.mp3':'audio/mpeg','.woff':'font/woff'};
 const srv=http.createServer((q,s)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u=='/')u='/index.html';fs.readFile(path.join(root,u),(e,b)=>{if(e){console.log('404',u);s.writeHead(404);s.end();return}s.writeHead(200,{'content-type':mt[path.extname(u)]||'application/octet-stream','accept-ranges':'bytes'});s.end(b)})}).listen(8126);
-const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required']});
+const b=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required']});
 const p=await (await b.newContext({viewport:{width:640,height:380}})).newPage();p.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').split('\n')[1]));p.on('console',m=>{const x=m.text();if(m.type()=='error'&&!/ERR_|open-meteo/.test(x))console.log('>',x.slice(0,500))});
 await p.goto('http://localhost:8126/?dev&dpr=.5&tier=0');await p.waitForFunction(()=>document.documentElement.dataset.ready,null,{timeout:120000});
 console.log(await p.evaluate(async()=>{const F=dev.fl,out=[];const q=(a,p)=>{a.sort((x,y)=>x-y);return a.length?a[Math.min(a.length-1,Math.floor(a.length*p))]:0},rms=a=>Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length);

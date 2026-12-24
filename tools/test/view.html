@@ -1,6 +1,6 @@
 <!DOCTYPE html><body style="margin:0;background:#000"><canvas id=c></canvas><script type=module>
-import * as T from './site/vendor/three.module.min.js';
-import {GLTFLoader} from './site/vendor/addons/GLTFLoader.js';
+import * as T from '../../site/vendor/three.module.min.js';
+import {GLTFLoader} from '../../site/vendor/addons/GLTFLoader.js';
 const q=new URLSearchParams(location.search),W=+q.get('w')||1200,H=+q.get('h')||700;
 const r=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1;
 const s=new T.Scene();
@@ -10,7 +10,7 @@ const L=(x,y,z,w,h,i)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBa
 L(0,9,0,3,14,7);L(8,5,3,2,8,5);L(-8,4,-2,2,9,4);L(0,3,10,9,.8,5);
 s.environment=new T.PMREMGenerator(r).fromScene(e,.01).texture;s.background=new T.Color(0x2a3038);
 const d=new T.DirectionalLight(0xffe2c4,2.2);d.position.set(4,7,5);s.add(d);
-const g=(await new GLTFLoader().loadAsync('./model/aerion-gt.glb')).scene;s.add(g);window.g=g;window.T=T;
+const g=(await new GLTFLoader().loadAsync('../../model/aerion-gt.glb')).scene;s.add(g);window.g=g;window.T=T;
 const hide=(q.get('hide')||'').split(',').filter(Boolean),only=(q.get('only')||'').split(',').filter(Boolean);
 g.traverse(o=>{if(o.isMesh){const m=o.material;m.onBeforeCompile=S=>{S.fragmentShader=S.fragmentShader.replace('#include <color_fragment>','').replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vColor.r;reflectedLight.indirectSpecular*=mix(vColor.r,1.,.25);reflectedLight.directDiffuse*=mix(vColor.r,1.,.5);')}
  if(m.emissive&&m.emissive.getHex())m.emissiveIntensity=1.6}});

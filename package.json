@@ -1,14 +1,12 @@
 {
-  "name": "ours",
+  "name": "aerion-gt-claude",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node tools/test/func.mjs"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
@@ -17,5 +15,6 @@
     "meshoptimizer": "^1.3.0",
     "playwright-core": "^1.66.1",
     "three": "^0.180.0"
-  }
+  },
+  "private": true
 }
